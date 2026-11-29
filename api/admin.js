@@ -412,7 +412,7 @@ export default async function handler(req, res) {
         const f = { league: body.league || undefined, season: body.season != null && body.season !== '' ? Number(body.season) : undefined, club: body.club || undefined, fromDate: /^\d{4}-\d{2}-\d{2}$/.test(body.from || '') ? body.from : undefined, toDate: /^\d{4}-\d{2}-\d{2}$/.test(body.to || '') ? body.to : undefined };
         let rows = await store.listMatches(f);
         const mode = body.mode || 'all';
-        if (mode === 'gaps') { const open = rows.filter(m => m.status === 'scheduled' && m.date < now); rows = [...open.filter(m => !guessedDate(m)), ...open.filter(guessedDate).map(m => ({ ...m, guessed: true }))]; }
+        if (mode === 'gaps') { const open = rows.filter(m => m.status === 'scheduled' && m.date < now); rows = open.filter(m => !guessedDate(m)); }   // a guessed date is not shown to have been played: not listed here
         else if (mode === 'conflicts') rows = rows.filter(m => m.conflict);
         else if (mode === 'unverified') rows = rows.filter(m => m.status === 'finished' && !m.verified);
         if (body.order === 'desc') rows = [...rows].reverse();

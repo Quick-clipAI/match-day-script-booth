@@ -4,6 +4,11 @@
 
 A football-only AI chat app for fans and creators: match and player analysis, research with sources, match-day scripts and club banter, backed by Gemini's live Google Search, our own checked **data bank** (fixtures, results, tables, facts) and real match/coach data (API-Football), not just whatever the model remembers from training. Runs as a website and as an Android app (see the `creator-booth-app` project).
 
+## Admin 2.0.9 — Guessed-date matches hidden from Gaps and Overview
+
+- **Matches whose date is only a schedule guess are now hidden from the Gaps tab and the Overview coverage watch** (they were shown at the bottom / as "date guessed" in 2.0.8). They stay in the database untouched; the real date will come from API-Football. Test updated (`tests/coverage-watch.test.mjs`).
+- **Al-Faisaly coach recorded (data):** Giovanni Solinas resigned, club announced it on Saturday evening 21 Nov 2026 (ysscores.com, article of 22 Nov: left by mutual consent, no reason given; spl.com.sa 25 Nov: "resigned"). Tunisian Mohamed Dahmane (spelled "Dahman" by both sources) took over as interim; first match v Al Diriyah 26 Nov. Neither source gives his exact start date, so none is stored. The pasted report's "poor start" reason and "22 Nov same-day" dates were not supported by the sources and were not recorded. Spelling "Mohamed Dahman" is stored as the same person as "Mohamed Dahmane".
+
 ## Admin 2.0.8 — Gaps no longer counts matches whose date is only a schedule guess
 
 - **Gaps no longer counts matches whose date is only a guess.** Matches from a pasted schedule carry the note "date provisional (round date)". Until a real kick-off is known they are not shown to have been played, so they are not counted as gaps (badge, overview, coverage). The Gaps tab still lists them at the bottom with a warning "Date is a guess ... do not type a score". Reason: 9 Saudi rows labelled round 15 had a placeholder date of 26 Nov, but the real round-13 matches for all 18 clubs already exist (3 typed, 6 from API-Football), so those 9 are the schedule's later fixtures with a wrong date, not missed results. Their true dates will come from API-Football when they are within its window. Test `tests/gaps.test.mjs`.
