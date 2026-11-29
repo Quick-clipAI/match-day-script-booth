@@ -4,6 +4,11 @@
 
 A football-only AI chat app for fans and creators: match and player analysis, research with sources, match-day scripts and club banter, backed by Gemini's live Google Search, our own checked **data bank** (fixtures, results, tables, facts) and real match/coach data (API-Football), not just whatever the model remembers from training. Runs as a website and as an Android app (see the `creator-booth-app` project).
 
+## Admin 2.0.8 — Gaps no longer counts matches whose date is only a schedule guess
+
+- **Gaps no longer counts matches whose date is only a guess.** Matches from a pasted schedule carry the note "date provisional (round date)". Until a real kick-off is known they are not shown to have been played, so they are not counted as gaps (badge, overview, coverage). The Gaps tab still lists them at the bottom with a warning "Date is a guess ... do not type a score". Reason: 9 Saudi rows labelled round 15 had a placeholder date of 26 Nov, but the real round-13 matches for all 18 clubs already exist (3 typed, 6 from API-Football), so those 9 are the schedule's later fixtures with a wrong date, not missed results. Their true dates will come from API-Football when they are within its window. Test `tests/gaps.test.mjs`.
+- Data facts checked 29 Nov: the Saudi League revised calendar (matchweeks 13-21, 26 Nov 2026 to 30 Jan 2027, announced 9 Nov) is published only as a PDF the app could not read, so no revised Saudi dates were entered by hand. Seven European matches of 26 Nov (5 Conference League, 2 Europa League) were played; their scores were confirmed from the supplied match file.
+
 ## Admin 2.0.7 — Admin lock waits 3 minutes while a file is being chosen
 
 - **Admin no longer locks while you choose a file.** Leaving the Admin for 10 seconds still locks it, but when you tap a file chooser (import boxes, coach list file, zip) the wait becomes 3 minutes, so you can browse your files slowly. Coming back or choosing a file ends the long wait. Leaving for any other reason is unchanged (10 seconds).

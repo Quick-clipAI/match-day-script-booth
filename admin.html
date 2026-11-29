@@ -386,7 +386,7 @@ function scoreRow(r, opts = {}) {
   const id = esc(r.id);
   return `<div class="m" data-id="${id}" data-l="${r.league}" data-s="${r.season}">
     <div class="row"><div class="grow"><div class="teams">${esc(r.home)} <span class="mut">v</span> ${esc(r.away)}</div>
-    <div class="meta">${leagueName(r.league)} · ${esc(r.round || '')} · ${fmt(r.date)}${r.time ? ' ' + esc(r.time) : ''}</div></div></div>
+    <div class="meta">${leagueName(r.league)} · ${esc(r.round || '')} · ${fmt(r.date)}${r.time ? ' ' + esc(r.time) : ''}</div>${r.guessed ? '<div class="meta" style="color:var(--warn)">Date is a guess from the schedule. It may not have been played: do not type a score until the real date is known.</div>' : ''}</div></div>
     <div class="row" style="margin-top:8px">
       <input class="score" inputmode="numeric" maxlength="2" aria-label="Home goals" data-h placeholder="–"><span class="mut">:</span>
       <input class="score" inputmode="numeric" maxlength="2" aria-label="Away goals" data-a placeholder="–">
@@ -423,7 +423,7 @@ state.cache = { rows: [] };
 VIEWS.gaps = async m => {
   const r = await api('matches', { mode: 'gaps', limit: 400 });
   state.cache.rows = r.rows;
-  m.innerHTML = head('Gaps to fill', 'Matches whose date has passed but have no result. The daily update fills most; type the rest here (full-time score, after extra time if it went there).')
+  m.innerHTML = head('Gaps to fill', 'Matches whose date has passed but have no result. The daily update fills most; type the rest here (full-time score, after extra time if it went there).' + (r.guessed ? ` ${r.guessed} further match(es) at the bottom only have a guessed date; they are not counted.` : ''))
     + (r.rows.length ? `<div class="card flat" id="gl">${r.rows.map(x => scoreRow(x)).join('')}</div>` : `<div class="banner ok"><div><b>No gaps.</b> Every match that has been played has a result.</div></div>`)
     + `<div class="card"><b>Many at once?</b><p class="mut" style="margin:6px 0 10px">Paste a block of results as JSON on the Import tab instead.</p><button class="btn" id="toImp">Go to Import</button></div>`;
   wireScoreRows(m); const b = $('#toImp'); if (b) b.onclick = () => go('import');
@@ -1046,7 +1046,7 @@ VIEWS.log = async m => {
 if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('/admin-sw.js', { scope: '/admin.html' }).catch(() => { }); } catch (e) { } }
 let installEv = null;
 // Bump this together with package.json on every release (see README → Versioning).
-const ADMIN_VERSION = '2.0.7';
+const ADMIN_VERSION = '2.0.8';
 { const v = document.getElementById('admVer'); if (v) v.textContent = 'v' + ADMIN_VERSION; }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; $('#installBtn').classList.remove('hide'); });
 $('#installBtn').onclick = async () => { if (!installEv) return; installEv.prompt(); try { await installEv.userChoice; } catch (e) { } installEv = null; $('#installBtn').classList.add('hide'); };

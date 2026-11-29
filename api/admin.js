@@ -8,7 +8,7 @@ import { personNorm } from '../lib/bank-profiles.js';
 import { missingReport } from '../lib/missing-report.js';
 import { storeFromEnv } from '../lib/bank-store.js';
 import { checkAdminKey } from '../lib/guard.js';
-import { LEAGUES, LEAGUE_KEYS, norm, makeRow, matchId, isIsoDate, currentSeason, coverageOf, computeTable } from '../lib/bank-core.js';
+import { LEAGUES, LEAGUE_KEYS, guessedDate, norm, makeRow, matchId, isIsoDate, currentSeason, coverageOf, computeTable } from '../lib/bank-core.js';
 import { applyRows, importText, syncOpenfootball, mergeTeams, resolveInbox } from '../lib/bank-sync.js';
 import { runSync, safeEq } from '../lib/sync-run.js';
 import { strikerSaved, strikerBulk } from '../lib/striker.js';
@@ -412,13 +412,13 @@ export default async function handler(req, res) {
         const f = { league: body.league || undefined, season: body.season != null && body.season !== '' ? Number(body.season) : undefined, club: body.club || undefined, fromDate: /^\d{4}-\d{2}-\d{2}$/.test(body.from || '') ? body.from : undefined, toDate: /^\d{4}-\d{2}-\d{2}$/.test(body.to || '') ? body.to : undefined };
         let rows = await store.listMatches(f);
         const mode = body.mode || 'all';
-        if (mode === 'gaps') rows = rows.filter(m => m.status === 'scheduled' && m.date < now);
+        if (mode === 'gaps') { const open = rows.filter(m => m.status === 'scheduled' && m.date < now); rows = [...open.filter(m => !guessedDate(m)), ...open.filter(guessedDate).map(m => ({ ...m, guessed: true }))]; }
         else if (mode === 'conflicts') rows = rows.filter(m => m.conflict);
         else if (mode === 'unverified') rows = rows.filter(m => m.status === 'finished' && !m.verified);
         if (body.order === 'desc') rows = [...rows].reverse();
         const total = rows.length;
         const byLeague = {}; for (const m of rows) byLeague[m.league] = (byLeague[m.league] || 0) + 1;
-        return res.status(200).json({ total, byLeague, rows: rows.slice(0, Number(body.limit) || 300) });
+        return res.status(200).json({ total, guessed: rows.filter(m => m.guessed).length, byLeague, rows: rows.slice(0, Number(body.limit) || 300) });
       }
       case 'saveMatch': {
         const m = body.match || {};
