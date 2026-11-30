@@ -6,7 +6,7 @@ A football-only AI chat app for fans and creators: match and player analysis, re
 
 ## Admin 2.1.2 — Match card: Absentees check
 
-- **Match card: "Absentees (1 request)" button.** Asks API-Football which players it lists as absent for that match and shows team, player, type and reason, plus the raw first row so we can see every field the API sends. Nothing is saved. Added to test whether the API gives reasons or return dates.
+- **Match card: "Absentees (1 request)" button.** Asks API-Football which players it lists as absent for that match and shows team, player, type and reason, plus the raw first row so we can see every field the API sends. Nothing is saved. Added to test whether the API gives reasons or return dates. (A duplicate `injuriesGetter` in the first push of 2.1.2 broke the build; fixed straight after. It reuses the existing getter.)
 
 ## Admin 2.1.1 — Test notification button on Overview
 

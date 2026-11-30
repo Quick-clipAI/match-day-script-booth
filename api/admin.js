@@ -23,7 +23,7 @@ import { fdSquadsFill, SQUAD_LEAGUES } from '../lib/fd-squads.js';
 import { importOpenLiga, OPENLIGA_URL } from '../lib/openliga-import.js';
 import { hlList, hlFetch, hlRefetchLineups, HL_LEAGUES } from '../lib/highlightly.js';
 import { hlStatus } from '../lib/highlightly-status.js';
-import { injuriesGetter, detailGetter, fixturesGetter, seasonFixturesGetter, fetchText, teamsGetter, transfersGetter, squadGetter, coachGetter, searchTeamsGetter, statusGetter, quotaOf, injuriesGetter } from '../lib/apisports.js';
+import { detailGetter, fixturesGetter, seasonFixturesGetter, fetchText, teamsGetter, transfersGetter, squadGetter, coachGetter, searchTeamsGetter, statusGetter, quotaOf, injuriesGetter } from '../lib/apisports.js';
 import { clubSuspects, pairKey } from '../lib/club-suspects.js';
 import { normalizeDetail, DETAIL_PROMPT } from '../lib/manual-detail.js';
 import { checkDetail } from '../lib/detail-check.js';
@@ -172,7 +172,7 @@ export default async function handler(req, res) {
         if (!m) return fail(res, 404, 'That match is not in the data bank.');
         const d = await store.getDetail(m.id).catch(() => null);
         if (!d || !d.api_fixture_id) return res.status(200).json({ ok: false, message: 'This match has no API-Football fixture id yet. Tap "Fetch details now" first.' });
-        const j = await injuriesGetter((process.env.API_SPORTS_KEY || '').trim())(d.api_fixture_id);
+        const j = await injuriesGetter((process.env.API_SPORTS_KEY || '').trim())({ fixture: d.api_fixture_id });
         const err = j && j.errors && !Array.isArray(j.errors) ? Object.values(j.errors).join('; ') : '';
         if (err) return res.status(200).json({ ok: false, message: 'API-Football refused: ' + err, left: j.__left ?? null });
         const rows = ((j && j.response) || []).map(x => ({ player: x.player && x.player.name, team: x.team && x.team.name, type: x.player && x.player.type, reason: x.player && x.player.reason }));
