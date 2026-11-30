@@ -322,8 +322,9 @@ VIEWS.overview = async m => {
     }).join('') : `<p class="mut" style="margin:8px 0 0;font-size:14px">Nothing stored yet.</p>`;
     return `<div class="lg"><div class="row"><h3 class="grow">${esc(l.name)}</h3>${l.hasOf && !seasons.length ? `<button class="btn sm" data-of="${l.key}">Load</button>` : ''}</div>${body}</div>`;
   }).join('');
-  m.innerHTML = head('Bank at a glance', 'Tap a season to see its matches.') + banner + watch + `<div id="coachCheck"></div>` + env + `<div class="card flat">${cards}</div>`;
+  m.innerHTML = head('Bank at a glance', 'Tap a season to see its matches.') + banner + watch + `<div id="coachCheck"></div>` + env + `<div class="row" style="margin:8px 0"><button class="btn sm" id="tPush">Send test notification to my phone</button></div>` + `<div class="card flat">${cards}</div>`;
   loadCoachCheck(m.querySelector('#coachCheck'));
+  $('#tPush').onclick = ev => run(ev.target, async () => { const o = await api('testPush', {}); toast(o.message, o.ok ? 'ok' : 'bad'); });
   m.querySelectorAll('.seas').forEach(e => e.onclick = () => { state.filters = { league: e.dataset.l, season: e.dataset.s, club: '', mode: 'all', from: '', to: '', order: 'asc' }; go('matches'); });
   m.querySelectorAll('[data-of]').forEach(b => b.onclick = () => go('import', { openfootball: b.dataset.of }));
 };
@@ -1080,7 +1081,7 @@ VIEWS.log = async m => {
 if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('/admin-sw.js', { scope: '/admin.html' }).catch(() => { }); } catch (e) { } }
 let installEv = null;
 // Bump this together with package.json on every release (see README → Versioning).
-const ADMIN_VERSION = '2.1.0';
+const ADMIN_VERSION = '2.1.1';
 { const v = document.getElementById('admVer'); if (v) v.textContent = 'v' + ADMIN_VERSION; }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; $('#installBtn').classList.remove('hide'); });
 $('#installBtn').onclick = async () => { if (!installEv) return; installEv.prompt(); try { await installEv.userChoice; } catch (e) { } installEv = null; $('#installBtn').classList.add('hide'); };

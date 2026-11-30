@@ -28,6 +28,7 @@ import { clubSuspects, pairKey } from '../lib/club-suspects.js';
 import { normalizeDetail, DETAIL_PROMPT } from '../lib/manual-detail.js';
 import { checkDetail } from '../lib/detail-check.js';
 import { fetchOneDetail } from '../lib/fetch-one.js';
+import { notifyUser } from '../lib/push.js';
 import { findMatch } from '../lib/match-view.js';
 import { linkClubs, readExtraLists } from '../lib/link-clubs.js';
 import { syncSquads, squadStatus, squadPicker, syncSquadClubs } from '../lib/sync-squads.js';
@@ -157,6 +158,14 @@ export default async function handler(req, res) {
         const added = await store.flagsAdd(flags);
         await store.addLog({ kind: 'player-flags', ok: true, summary: `Squad check: ${bank.length} players in our data, ${profs.length} profiles, ${flags.length} difference(s), ${added} new flag(s).` });
         return res.status(200).json({ players: bank.length, profiles: profs.length, found: flags.length, added });
+      }
+      case 'testPush': {                     // Overview: send a test notification to the alert phone
+        const uid = String(process.env.ADMIN_ALERT_USER_ID || '').trim();
+        if (!uid) return res.status(200).json({ ok: false, message: 'ADMIN_ALERT_USER_ID is not set in Vercel, so no phone is chosen.' });
+        const r = await notifyUser(process.env, uid, { title: 'Creator Booth admin', body: 'Test alert: your phone is connected.' });
+        const message = r.sent ? `Sent to ${r.sent} device(s). Check your phone.` : r.skipped ? 'Push is not configured on the server (FIREBASE_SERVICE_ACCOUNT missing).' : r.error ? 'Push failed: ' + r.error : 'No phone is registered for that account. Open the app signed in and allow notifications.';
+        await store.addLog({ kind: 'alert', ok: !!r.sent, summary: 'Test notification: ' + message });
+        return res.status(200).json({ ok: !!r.sent, message });
       }
       case 'fetchOne': {                     // match card: fetch the details of ONE finished match now (1-2 API-Football requests)
         const m = await findMatch(store, { id: String(body.id || '') });

@@ -4,6 +4,10 @@
 
 A football-only AI chat app for fans and creators: match and player analysis, research with sources, match-day scripts and club banter, backed by Gemini's live Google Search, our own checked **data bank** (fixtures, results, tables, facts) and real match/coach data (API-Football), not just whatever the model remembers from training. Runs as a website and as an Android app (see the `creator-booth-app` project).
 
+## Admin 2.1.1 — Test notification button on Overview
+
+- **"Send test notification to my phone" button on Overview.** It sends a push to the account in `ADMIN_ALERT_USER_ID` and says plainly if no phone is registered or push is not configured. The result is also written to the Log.
+
 ## Admin 2.1.0 — Matches tab: tap a match for its card, and fetch its details now
 
 - **Tap a match in the Matches tab to see its card:** score, status, date, round, venue and referee, events (goals, cards, subs), line-ups with formation, coach and ratings, and statistics. It carries the same information as the app's match screen but is not pixel-identical. "Edit result" is a button on the card.
