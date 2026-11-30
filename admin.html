@@ -690,13 +690,20 @@ async function matchCard(r, reload) {
     <div id="fxMsg"></div>
     ${det ? `<h4 style="margin:12px 0 4px">Events</h4>${evHtml}<h4 style="margin:12px 0 4px">Line-ups</h4>${side('home')}<div style="height:8px"></div>${side('away')}${stats ? `<h4 style="margin:12px 0 4px">Statistics</h4>${stats}` : ''}` : ''}
   </div>
-  <div class="row" style="margin-top:12px">${m.status === 'finished' ? `<button class="btn pri" id="fxGo">${st === 'ok' ? 'Fetch again' : 'Fetch details now'} (1–2 requests)</button>` : ''}<button class="btn" id="fxEd">Edit result</button><span class="grow"></span><button class="btn" onclick="closeDlg()">Close</button></div>`);
+  <div class="row" style="margin-top:12px">${m.status === 'finished' ? `<button class="btn pri" id="fxGo">${st === 'ok' ? 'Fetch again' : 'Fetch details now'} (1–2 requests)</button>` : ''}${m.status === 'finished' ? '<button class="btn" id="fxIn">Absentees (1 request)</button>' : ''}<button class="btn" id="fxEd">Edit result</button><span class="grow"></span><button class="btn" onclick="closeDlg()">Close</button></div>`);
   const go = $('#fxGo');
   if (go) go.onclick = ev => run(ev.target, async () => {
     const o = await api('fetchOne', { id: r.id });
     toast(o.message, o.status === 'saved' || o.status === 'have' ? 'ok' : 'bad');
     if (o.status === 'saved' || o.status === 'have') { await matchCard(r, reload); }
     else $('#fxMsg').innerHTML = `<div class="banner warn" style="margin:10px 0"><div>${esc(o.message)}${o.left != null ? ` · ${o.left} requests left today` : ''}</div></div>`;
+  });
+  const inj = $('#fxIn');
+  if (inj) inj.onclick = ev => run(ev.target, async () => {
+    const o = await api('injuries', { id: r.id });
+    const box = $('#fxMsg');
+    if (!o.ok) { box.innerHTML = `<div class="banner warn" style="margin:10px 0"><div>${esc(o.message)}</div></div>`; return; }
+    box.innerHTML = `<div class="card flat" style="margin:10px 0"><b>Absentees listed by the API (${o.count})</b>${o.rows.length ? o.rows.map(x => `<div style="font-size:13px">${esc(x.team || '')}: ${esc(x.player || '')} <span class="mut">· ${esc(x.type || '')} · ${esc(x.reason || '')}</span></div>`).join('') : '<div class="mut" style="font-size:13px">None listed for this match.</div>'}${o.sample ? `<details style="margin-top:6px"><summary class="mut" style="font-size:12px">Raw first row (every field the API sends)</summary><pre style="font-size:11px;white-space:pre-wrap">${esc(JSON.stringify(o.sample, null, 1))}</pre></details>` : ''}<div class="mut" style="font-size:12px;margin-top:4px">${o.left != null ? o.left + ' requests left today' : ''}</div></div>`;
   });
   $('#fxEd').onclick = () => editMatch(r, reload);
 }
@@ -1081,7 +1088,7 @@ VIEWS.log = async m => {
 if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('/admin-sw.js', { scope: '/admin.html' }).catch(() => { }); } catch (e) { } }
 let installEv = null;
 // Bump this together with package.json on every release (see README → Versioning).
-const ADMIN_VERSION = '2.1.1';
+const ADMIN_VERSION = '2.1.2';
 { const v = document.getElementById('admVer'); if (v) v.textContent = 'v' + ADMIN_VERSION; }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; $('#installBtn').classList.remove('hide'); });
 $('#installBtn').onclick = async () => { if (!installEv) return; installEv.prompt(); try { await installEv.userChoice; } catch (e) { } installEv = null; $('#installBtn').classList.add('hide'); };

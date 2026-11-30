@@ -4,6 +4,10 @@
 
 A football-only AI chat app for fans and creators: match and player analysis, research with sources, match-day scripts and club banter, backed by Gemini's live Google Search, our own checked **data bank** (fixtures, results, tables, facts) and real match/coach data (API-Football), not just whatever the model remembers from training. Runs as a website and as an Android app (see the `creator-booth-app` project).
 
+## Admin 2.1.2 — Match card: Absentees check
+
+- **Match card: "Absentees (1 request)" button.** Asks API-Football which players it lists as absent for that match and shows team, player, type and reason, plus the raw first row so we can see every field the API sends. Nothing is saved. Added to test whether the API gives reasons or return dates.
+
 ## Admin 2.1.1 — Test notification button on Overview
 
 - **"Send test notification to my phone" button on Overview.** It sends a push to the account in `ADMIN_ALERT_USER_ID` and says plainly if no phone is registered or push is not configured. The result is also written to the Log.

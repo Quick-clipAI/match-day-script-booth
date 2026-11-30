@@ -23,7 +23,7 @@ import { fdSquadsFill, SQUAD_LEAGUES } from '../lib/fd-squads.js';
 import { importOpenLiga, OPENLIGA_URL } from '../lib/openliga-import.js';
 import { hlList, hlFetch, hlRefetchLineups, HL_LEAGUES } from '../lib/highlightly.js';
 import { hlStatus } from '../lib/highlightly-status.js';
-import { detailGetter, fixturesGetter, seasonFixturesGetter, fetchText, teamsGetter, transfersGetter, squadGetter, coachGetter, searchTeamsGetter, statusGetter, quotaOf, injuriesGetter } from '../lib/apisports.js';
+import { injuriesGetter, detailGetter, fixturesGetter, seasonFixturesGetter, fetchText, teamsGetter, transfersGetter, squadGetter, coachGetter, searchTeamsGetter, statusGetter, quotaOf, injuriesGetter } from '../lib/apisports.js';
 import { clubSuspects, pairKey } from '../lib/club-suspects.js';
 import { normalizeDetail, DETAIL_PROMPT } from '../lib/manual-detail.js';
 import { checkDetail } from '../lib/detail-check.js';
@@ -166,6 +166,17 @@ export default async function handler(req, res) {
         const message = r.sent ? `Sent to ${r.sent} device(s). Check your phone.` : r.skipped ? 'Push is not configured on the server (FIREBASE_SERVICE_ACCOUNT missing).' : r.error ? 'Push failed: ' + r.error : 'No phone is registered for that account. Open the app signed in and allow notifications.';
         await store.addLog({ kind: 'alert', ok: !!r.sent, summary: 'Test notification: ' + message });
         return res.status(200).json({ ok: !!r.sent, message });
+      }
+      case 'injuries': {                     // match card: who API-Football lists as absent for this match (1 request, nothing saved)
+        const m = await findMatch(store, { id: String(body.id || '') });
+        if (!m) return fail(res, 404, 'That match is not in the data bank.');
+        const d = await store.getDetail(m.id).catch(() => null);
+        if (!d || !d.api_fixture_id) return res.status(200).json({ ok: false, message: 'This match has no API-Football fixture id yet. Tap "Fetch details now" first.' });
+        const j = await injuriesGetter((process.env.API_SPORTS_KEY || '').trim())(d.api_fixture_id);
+        const err = j && j.errors && !Array.isArray(j.errors) ? Object.values(j.errors).join('; ') : '';
+        if (err) return res.status(200).json({ ok: false, message: 'API-Football refused: ' + err, left: j.__left ?? null });
+        const rows = ((j && j.response) || []).map(x => ({ player: x.player && x.player.name, team: x.team && x.team.name, type: x.player && x.player.type, reason: x.player && x.player.reason }));
+        return res.status(200).json({ ok: true, count: rows.length, rows, left: j.__left ?? null, sample: (j && j.response && j.response[0]) || null });
       }
       case 'fetchOne': {                     // match card: fetch the details of ONE finished match now (1-2 API-Football requests)
         const m = await findMatch(store, { id: String(body.id || '') });
