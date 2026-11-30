@@ -4,6 +4,11 @@
 
 A football-only AI chat app for fans and creators: match and player analysis, research with sources, match-day scripts and club banter, backed by Gemini's live Google Search, our own checked **data bank** (fixtures, results, tables, facts) and real match/coach data (API-Football), not just whatever the model remembers from training. Runs as a website and as an Android app (see the `creator-booth-app` project).
 
+## Admin 2.1.0 — Matches tab: tap a match for its card, and fetch its details now
+
+- **Tap a match in the Matches tab to see its card:** score, status, date, round, venue and referee, events (goals, cards, subs), line-ups with formation, coach and ratings, and statistics. It carries the same information as the app's match screen but is not pixel-identical. "Edit result" is a button on the card.
+- **"Fetch details now" button:** gets the details of that one finished match straight away instead of waiting for the 20-minute job. It costs 1 API-Football request, or 2 if the match's fixture id is not known yet. The free plan only serves days close to today, so older matches may be refused; the API's own message is shown plainly, with the requests left today.
+
 ## Admin 2.0.9 — Guessed-date matches hidden from Gaps and Overview
 
 - **Matches whose date is only a schedule guess are now hidden from the Gaps tab and the Overview coverage watch** (they were shown at the bottom / as "date guessed" in 2.0.8). They stay in the database untouched; the real date will come from API-Football. Test updated (`tests/coverage-watch.test.mjs`).

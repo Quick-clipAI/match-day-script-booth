@@ -23,10 +23,12 @@ import { fdSquadsFill, SQUAD_LEAGUES } from '../lib/fd-squads.js';
 import { importOpenLiga, OPENLIGA_URL } from '../lib/openliga-import.js';
 import { hlList, hlFetch, hlRefetchLineups, HL_LEAGUES } from '../lib/highlightly.js';
 import { hlStatus } from '../lib/highlightly-status.js';
-import { fixturesGetter, seasonFixturesGetter, fetchText, teamsGetter, transfersGetter, squadGetter, coachGetter, searchTeamsGetter, statusGetter, quotaOf, injuriesGetter } from '../lib/apisports.js';
+import { detailGetter, fixturesGetter, seasonFixturesGetter, fetchText, teamsGetter, transfersGetter, squadGetter, coachGetter, searchTeamsGetter, statusGetter, quotaOf, injuriesGetter } from '../lib/apisports.js';
 import { clubSuspects, pairKey } from '../lib/club-suspects.js';
 import { normalizeDetail, DETAIL_PROMPT } from '../lib/manual-detail.js';
 import { checkDetail } from '../lib/detail-check.js';
+import { fetchOneDetail } from '../lib/fetch-one.js';
+import { findMatch } from '../lib/match-view.js';
 import { linkClubs, readExtraLists } from '../lib/link-clubs.js';
 import { syncSquads, squadStatus, squadPicker, syncSquadClubs } from '../lib/sync-squads.js';
 import { syncTransfers, transferStatus } from '../lib/sync-transfers.js';
@@ -155,6 +157,13 @@ export default async function handler(req, res) {
         const added = await store.flagsAdd(flags);
         await store.addLog({ kind: 'player-flags', ok: true, summary: `Squad check: ${bank.length} players in our data, ${profs.length} profiles, ${flags.length} difference(s), ${added} new flag(s).` });
         return res.status(200).json({ players: bank.length, profiles: profs.length, found: flags.length, added });
+      }
+      case 'fetchOne': {                     // match card: fetch the details of ONE finished match now (1-2 API-Football requests)
+        const m = await findMatch(store, { id: String(body.id || '') });
+        if (!m) return fail(res, 404, 'That match is not in the data bank.');
+        const key = (process.env.API_SPORTS_KEY || '').trim();
+        const r = await fetchOneDetail(store, m, { getFixtures: fixturesGetter(key), getDetail: detailGetter(key), now: Date.now() });
+        return res.status(200).json(r);
       }
       case 'detailPrompt': return res.status(200).json({ prompt: DETAIL_PROMPT });
       case 'importDetails': {                // scorers, cards, stats, line-ups for matches the API does not cover

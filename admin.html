@@ -629,7 +629,7 @@ async function runOf(btn, preview) {
 VIEWS.matches = async m => {
   const f = state.filters; const thisSeason = state.ov.leagues[0].currentSeason;
   const seasons = []; for (let s = thisSeason + 1; s >= 2005; s--) seasons.push(s);
-  m.innerHTML = head('Matches', 'Filter, then tap a match to correct it.') + `
+  m.innerHTML = head('Matches', 'Filter, then tap a match to see its card.') + `
   <div class="card"><div class="grid">
     <div><label class="f">League</label><select id="fLg">${leagueOpts(f.league)}</select></div>
     <div><label class="f">Season</label><select id="fSe"><option value="">All</option>${seasons.map(s => `<option value="${s}" ${String(s) === String(f.season) ? 'selected' : ''}>${seasonLbl(s)}</option>`).join('')}</select></div>
@@ -646,7 +646,7 @@ VIEWS.matches = async m => {
     const r = await api('matches', { ...read(), limit: 300 }); state.cache.rows = r.rows;
     $('#fTab').disabled = !(state.filters.league && state.filters.season);
     $('#mOut').innerHTML = `<p class="mut" style="font-size:13px">${r.total} match${r.total === 1 ? '' : 'es'}${Object.keys(r.byLeague || {}).length > 1 ? ' (' + Object.entries(r.byLeague).map(([k, n]) => leagueName(k) + ' ' + n).join(', ') + ')' : ''}${r.total > 300 ? ' (showing the first 300, narrow the filter)' : ''}</p>` + (r.rows.length ? `<div class="card flat">${r.rows.map(x => `<div class="m" data-id="${esc(x.id)}" style="cursor:pointer"><div class="row"><div class="grow"><div class="teams">${esc(x.home)} <span class="mono" style="color:${x.status === 'finished' ? 'var(--tx)' : 'var(--mut)'}">${x.status === 'finished' ? x.hg + '–' + x.ag : 'v'}</span> ${esc(x.away)}</div><div class="meta">${leagueName(x.league)} ${seasonLbl(x.season, x.league)} · ${esc(x.round || '')} · ${fmt(x.date)}</div></div>${x.verified ? '<span class="chip ok">verified</span>' : ''}${x.conflict ? `<span class="chip bad">conflict ${x.conflict.hg}-${x.conflict.ag}</span>` : ''}${x.status !== 'finished' && x.status !== 'scheduled' ? `<span class="chip info">${x.status}</span>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">No matches here.</div>');
-    $('#mOut').querySelectorAll('.m').forEach(el => el.onclick = () => editMatch(state.cache.rows.find(x => x.id === el.dataset.id), load));
+    $('#mOut').querySelectorAll('.m').forEach(el => el.onclick = () => matchCard(state.cache.rows.find(x => x.id === el.dataset.id), load));
   };
   $('#fGo').onclick = ev => run(ev.target, load);
   m.querySelectorAll('button[data-d]').forEach(b => b.onclick = ev => run(ev.target, async () => {
@@ -664,6 +664,40 @@ function showTable(r) {
   dlg(`<h3 style="margin:0 0 4px">Table from stored results</h3><p class="mut" style="margin:0 0 10px;font-size:13px">${c.finished} of ${c.expected || c.total} matches have a result${c.gaps ? ` · ${c.gaps} gap(s)` : ''}.${r.table.tieUndecided ? ' <span style="color:var(--warn)">Some teams are level on every tie-break we can compute.</span>' : ''}</p>
   <div style="max-height:60vh;overflow:auto"><table class="t"><tr><th>#</th><th>Club</th><th>P</th><th>GD</th><th>Pts</th></tr>${rows.map(x => `<tr><td>${x.rank}</td><td>${esc(x.team)}</td><td>${x.P}</td><td>${x.GD > 0 ? '+' : ''}${x.GD}</td><td><b>${x.Pts}</b></td></tr>`).join('')}</table></div>
   <div class="row" style="margin-top:12px"><button class="btn" onclick="closeDlg()">Close</button></div>`);
+}
+
+// ---- match card (like the app's match screen) + "Fetch details now"
+async function matchCard(r, reload) {
+  dlg(`<p class="mut">Loading…</p>`);
+  let v = null;
+  try { const res = await fetch('/api/match?id=' + encodeURIComponent(r.id)); v = await res.json(); } catch (e) { v = null; }
+  const m = (v && v.match) || r, det = v && v.detail, st = (v && v.detailState) || 'none';
+  const ico = { goal: '⚽', card: '🟨', subst: '🔁', var: '📺' };
+  const evIcon = e => e.type === 'card' ? (/red/i.test(e.detail || '') ? '🟥' : '🟨') : (ico[e.type] || '•');
+  const score = m.status === 'finished' || m.hg != null ? `${m.hg ?? '-'} – ${m.ag ?? '-'}` : 'v';
+  const evs = det && det.events ? det.events : [];
+  const evHtml = evs.length ? evs.map(e => `<div style="display:flex;gap:8px;font-size:13px;padding:3px 0;${e.side === 'away' ? 'flex-direction:row-reverse;text-align:right' : ''}"><span class="mut" style="min-width:34px">${e.m}${e.x ? '+' + e.x : ''}'</span><span>${evIcon(e)}</span><span>${esc(e.player || '')}${e.other ? ` <span class="mut">(${e.type === 'subst' ? 'off ' : ''}${esc(e.other)})</span>` : ''}</span></div>`).join('') : '<p class="mut" style="font-size:13px">No events.</p>';
+  const lu = det && det.lineups ? det.lineups : {};
+  const side = k => { const t = lu[k]; if (!t) return '<div class="mut" style="font-size:13px">No line-up.</div>'; return `<div style="font-size:13px"><b>${esc(k === 'home' ? m.home : m.away)}</b> <span class="mut">${esc(t.formation || '')}${t.coach ? ' · ' + esc(t.coach) : ''}</span>${(t.xi || []).map(p => `<div>${p.n ?? ''} ${esc(p.name)}${p.rating ? ` <span class="mut">${p.rating}</span>` : ''}${p.g ? ' ⚽' + (p.g > 1 ? p.g : '') : ''}${p.yc ? ' 🟨' : ''}${p.rc ? ' 🟥' : ''}</div>`).join('')}${(t.subs || []).length ? `<div class="mut" style="margin-top:4px">Subs: ${t.subs.map(p => esc(p.name)).join(', ')}</div>` : ''}</div>`; };
+  const stats = det && det.stats && det.stats.length ? `<table class="t">${det.stats.map(x => `<tr><td>${esc(String(x.home ?? ''))}</td><td class="mut" style="text-align:center">${esc(x.label)}</td><td style="text-align:right">${esc(String(x.away ?? ''))}</td></tr>`).join('')}</table>` : '';
+  const msg = { ok: '', pending: 'Details are still pending (the 20-minute job has not got them yet).', none: 'No details stored yet.', unavailable: 'The API said it has no details for this match.', upcoming: 'Not played yet.' }[st] || '';
+  dlg(`<div style="max-height:75vh;overflow:auto">
+    <div class="mut" style="font-size:12px">${leagueName(m.league)} · ${esc(m.round || '')} · ${m.date}</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0;font-weight:700"><span style="flex:1">${esc(m.home)}</span><span style="font-size:22px">${score}</span><span style="flex:1;text-align:right">${esc(m.away)}</span></div>
+    <div class="mut" style="font-size:12px;text-align:center">${esc(m.status)}${det && det.venue ? ' · ' + esc(det.venue) : ''}${det && det.referee ? ' · Ref: ' + esc(det.referee) : ''}${m.note ? ' · ' + esc(m.note) : ''}</div>
+    ${msg ? `<div class="banner warn" style="margin:10px 0"><div>${msg}</div></div>` : ''}
+    <div id="fxMsg"></div>
+    ${det ? `<h4 style="margin:12px 0 4px">Events</h4>${evHtml}<h4 style="margin:12px 0 4px">Line-ups</h4>${side('home')}<div style="height:8px"></div>${side('away')}${stats ? `<h4 style="margin:12px 0 4px">Statistics</h4>${stats}` : ''}` : ''}
+  </div>
+  <div class="row" style="margin-top:12px">${m.status === 'finished' ? `<button class="btn pri" id="fxGo">${st === 'ok' ? 'Fetch again' : 'Fetch details now'} (1–2 requests)</button>` : ''}<button class="btn" id="fxEd">Edit result</button><span class="grow"></span><button class="btn" onclick="closeDlg()">Close</button></div>`);
+  const go = $('#fxGo');
+  if (go) go.onclick = ev => run(ev.target, async () => {
+    const o = await api('fetchOne', { id: r.id });
+    toast(o.message, o.status === 'saved' || o.status === 'have' ? 'ok' : 'bad');
+    if (o.status === 'saved' || o.status === 'have') { await matchCard(r, reload); }
+    else $('#fxMsg').innerHTML = `<div class="banner warn" style="margin:10px 0"><div>${esc(o.message)}${o.left != null ? ` · ${o.left} requests left today` : ''}</div></div>`;
+  });
+  $('#fxEd').onclick = () => editMatch(r, reload);
 }
 function editMatch(r, reload) {
   const isNew = !r; r = r || { league: state.filters.league || 'EPL', season: Number(state.filters.season) || state.ov.leagues[0].currentSeason, date: todayISO(), status: 'scheduled' };
@@ -1046,7 +1080,7 @@ VIEWS.log = async m => {
 if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('/admin-sw.js', { scope: '/admin.html' }).catch(() => { }); } catch (e) { } }
 let installEv = null;
 // Bump this together with package.json on every release (see README → Versioning).
-const ADMIN_VERSION = '2.0.9';
+const ADMIN_VERSION = '2.1.0';
 { const v = document.getElementById('admVer'); if (v) v.textContent = 'v' + ADMIN_VERSION; }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; $('#installBtn').classList.remove('hide'); });
 $('#installBtn').onclick = async () => { if (!installEv) return; installEv.prompt(); try { await installEv.userChoice; } catch (e) { } installEv = null; $('#installBtn').classList.add('hide'); };
