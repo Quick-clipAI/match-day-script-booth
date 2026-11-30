@@ -204,6 +204,7 @@ function lock() {
   $('#appView').classList.add('hide'); $('#loginView').classList.remove('hide'); $('#key').value = '';
 }
 const splash = (on, solid) => { const el = $('#splash'); el.classList.toggle('on', !!on); el.classList.toggle('solid', !!on && !!solid); };
+let goAfterLogin = ''; try { goAfterLogin = new URLSearchParams(location.search).get('go') || ''; } catch (e) { }   // set by an alert notification: ?go=log
 async function tryLogin(given) {
   const k = (typeof given === 'string' && given) || $('#key').value.trim() || KEY; if (!k) return;
   KEY = k; $('#loginErr').textContent = '';
@@ -214,6 +215,7 @@ async function tryLogin(given) {
     try { sessionStorage.setItem('cb_admin', KEY); } catch (e) { }
     try { if (window.PasswordCredential && navigator.credentials) await navigator.credentials.store(new PasswordCredential({ id: $('#user').value || 'admin', password: KEY, name: 'Creator Booth admin' })); } catch (e) { }
     $('#loginView').classList.add('hide'); $('#appView').classList.remove('hide'); await boot();
+    if (goAfterLogin) { const t = goAfterLogin; goAfterLogin = ''; if (TABS.some(x => x[0] === t)) await go(t); }
   } catch (e) { KEY = ''; $('#loginErr').textContent = e.message; $('#loginView').classList.remove('hide'); }
   finally { busy(b, false); splash(false); }
 }
@@ -1088,7 +1090,7 @@ VIEWS.log = async m => {
 if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('/admin-sw.js', { scope: '/admin.html' }).catch(() => { }); } catch (e) { } }
 let installEv = null;
 // Bump this together with package.json on every release (see README → Versioning).
-const ADMIN_VERSION = '2.1.3';
+const ADMIN_VERSION = '2.1.4';
 { const v = document.getElementById('admVer'); if (v) v.textContent = 'v' + ADMIN_VERSION; }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; $('#installBtn').classList.remove('hide'); });
 $('#installBtn').onclick = async () => { if (!installEv) return; installEv.prompt(); try { await installEv.userChoice; } catch (e) { } installEv = null; $('#installBtn').classList.add('hide'); };

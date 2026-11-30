@@ -4,6 +4,14 @@
 
 A football-only AI chat app for fans and creators: match and player analysis, research with sources, match-day scripts and club banter, backed by Gemini's live Google Search, our own checked **data bank** (fixtures, results, tables, facts) and real match/coach data (API-Football), not just whatever the model remembers from training. Runs as a website and as an Android app (see the `creator-booth-app` project).
 
+## Admin 2.1.4 — Alert taps open the Log
+
+- **Admin opens on the page named in the link** (`admin.html?go=log`). The alert and test notifications now carry that link, so after you unlock, the Log opens.
+
+## 1.8.6 — Admin alerts open the Admin page
+
+- **Tapping an admin alert (for example "API-Football is failing") now opens the Admin page** instead of the chat screen. After you unlock Admin it goes straight to the Log. Web update only (the push and browser plugins are already in APK 1.4.4+), so no new APK is needed.
+
 ## Admin 2.1.3 — Match card: venue shown properly
 
 - **Match card fix:** the venue showed as "[object Object]"; it now shows the stadium name and city.

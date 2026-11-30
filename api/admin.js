@@ -162,7 +162,7 @@ export default async function handler(req, res) {
       case 'testPush': {                     // Overview: send a test notification to the alert phone
         const uid = String(process.env.ADMIN_ALERT_USER_ID || '').trim();
         if (!uid) return res.status(200).json({ ok: false, message: 'ADMIN_ALERT_USER_ID is not set in Vercel, so no phone is chosen.' });
-        const r = await notifyUser(process.env, uid, { title: 'Creator Booth admin', body: 'Test alert: your phone is connected.' });
+        const r = await notifyUser(process.env, uid, { title: 'Creator Booth admin', body: 'Test alert: your phone is connected.', data: { type: 'test', open: 'admin', go: 'log' } });
         const message = r.sent ? `Sent to ${r.sent} device(s). Check your phone.` : r.skipped ? 'Push is not configured on the server (FIREBASE_SERVICE_ACCOUNT missing).' : r.error ? 'Push failed: ' + r.error : 'No phone is registered for that account. Open the app signed in and allow notifications.';
         await store.addLog({ kind: 'alert', ok: !!r.sent, summary: 'Test notification: ' + message });
         return res.status(200).json({ ok: !!r.sent, message });
