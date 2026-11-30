@@ -204,6 +204,27 @@ function lock() {
   $('#appView').classList.add('hide'); $('#loginView').classList.remove('hide'); $('#key').value = '';
 }
 const splash = (on, solid) => { const el = $('#splash'); el.classList.toggle('on', !!on); el.classList.toggle('solid', !!on && !!solid); };
+
+// ---- alerts to THIS installed admin app (Web Push). Tapping an alert opens the admin app on the Log.
+const b64uToBytes = k => { const p = '='.repeat((4 - k.length % 4) % 4), r = atob((k + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
+async function pushReg() { if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null; try { return await navigator.serviceWorker.getRegistration('/admin.html') || await navigator.serviceWorker.ready; } catch (e) { return null; } }
+async function pushState() {
+  const el = document.getElementById('tState'); if (!el) return;
+  const reg = await pushReg(); if (!reg) { el.textContent = 'Alerts: this browser cannot receive them. Open the installed CB Admin app.'; return; }
+  let sub = null; try { sub = await reg.pushManager.getSubscription(); } catch (e) { }
+  el.textContent = sub ? 'Alerts: on for this phone. Tapping one opens CB Admin on the Log.' : Notification.permission === 'denied' ? 'Alerts: blocked. Allow notifications for CB Admin in the phone settings.' : 'Alerts: off for this phone.';
+  const b = document.getElementById('tOn'); if (b) b.textContent = sub ? 'Alerts are on (tap to refresh)' : 'Turn on alerts on this phone';
+}
+async function enableAlerts() {
+  const reg = await pushReg(); if (!reg) return 'This browser cannot receive alerts. Open the installed CB Admin app.';
+  const k = await api('pushKey'); if (!k.ok || !k.key) return 'Alerts are not set up on the server yet.';
+  const perm = await Notification.requestPermission(); if (perm !== 'granted') return 'Notifications were not allowed.';
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(k.key) });
+  const r = await api('pushSubscribe', { sub: sub.toJSON() }); if (!r.ok) return r.error || 'Could not save this phone.';
+  return 'On: this phone will get admin alerts.';
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', ev => { const t = ev.data && ev.data.go; if (t && typeof TABS !== 'undefined' && TABS.some(x => x[0] === t) && KEY) go(t); });
 let goAfterLogin = ''; try { goAfterLogin = new URLSearchParams(location.search).get('go') || ''; } catch (e) { }   // set by an alert notification: ?go=log
 async function tryLogin(given) {
   const k = (typeof given === 'string' && given) || $('#key').value.trim() || KEY; if (!k) return;
@@ -324,9 +345,11 @@ VIEWS.overview = async m => {
     }).join('') : `<p class="mut" style="margin:8px 0 0;font-size:14px">Nothing stored yet.</p>`;
     return `<div class="lg"><div class="row"><h3 class="grow">${esc(l.name)}</h3>${l.hasOf && !seasons.length ? `<button class="btn sm" data-of="${l.key}">Load</button>` : ''}</div>${body}</div>`;
   }).join('');
-  m.innerHTML = head('Bank at a glance', 'Tap a season to see its matches.') + banner + watch + `<div id="coachCheck"></div>` + env + `<div class="row" style="margin:8px 0"><button class="btn sm" id="tPush">Send test notification to my phone</button></div>` + `<div class="card flat">${cards}</div>`;
+  m.innerHTML = head('Bank at a glance', 'Tap a season to see its matches.') + banner + watch + `<div id="coachCheck"></div>` + env + `<div class="row" style="margin:8px 0;gap:8px;flex-wrap:wrap"><button class="btn sm" id="tOn">Turn on alerts on this phone</button><button class="btn sm" id="tPush">Send test notification</button></div><p class="mut" id="tState" style="font-size:12px;margin:0 0 8px"></p>` + `<div class="card flat">${cards}</div>`;
   loadCoachCheck(m.querySelector('#coachCheck'));
   $('#tPush').onclick = ev => run(ev.target, async () => { const o = await api('testPush', {}); toast(o.message, o.ok ? 'ok' : 'bad'); });
+  pushState();
+  $('#tOn').onclick = ev => run(ev.target, async () => { const o = await enableAlerts(); toast(o, /^On/.test(o) ? 'ok' : 'bad'); await pushState(); });
   m.querySelectorAll('.seas').forEach(e => e.onclick = () => { state.filters = { league: e.dataset.l, season: e.dataset.s, club: '', mode: 'all', from: '', to: '', order: 'asc' }; go('matches'); });
   m.querySelectorAll('[data-of]').forEach(b => b.onclick = () => go('import', { openfootball: b.dataset.of }));
 };
@@ -690,9 +713,10 @@ async function matchCard(r, reload) {
     <div class="mut" style="font-size:12px;text-align:center">${esc(m.status)}${det && det.venue ? ' · ' + esc(typeof det.venue === 'string' ? det.venue : [det.venue.name, det.venue.city].filter(Boolean).join(', ')) : ''}${det && det.referee ? ' · Ref: ' + esc(det.referee) : ''}${m.note ? ' · ' + esc(m.note) : ''}</div>
     ${msg ? `<div class="banner warn" style="margin:10px 0"><div>${msg}</div></div>` : ''}
     <div id="fxMsg"></div>
+    ${det && Array.isArray(det.absent) ? `<div class="card flat" style="margin:10px 0"><b>Absent (${det.absent.length})</b>${det.absent.length ? det.absent.map(x => `<div style="font-size:13px">${esc(x.team || '')}: ${esc(x.player || '')} <span class="mut">· ${esc(x.type || '')} · ${esc(x.reason || '')}</span></div>`).join('') : '<div class="mut" style="font-size:13px">Nobody listed.</div>'}</div>` : ''}
     ${det ? `<h4 style="margin:12px 0 4px">Events</h4>${evHtml}<h4 style="margin:12px 0 4px">Line-ups</h4>${side('home')}<div style="height:8px"></div>${side('away')}${stats ? `<h4 style="margin:12px 0 4px">Statistics</h4>${stats}` : ''}` : ''}
   </div>
-  <div class="row" style="margin-top:12px">${m.status === 'finished' ? `<button class="btn pri" id="fxGo">${st === 'ok' ? 'Fetch again' : 'Fetch details now'} (1–2 requests)</button>` : ''}${m.status === 'finished' ? '<button class="btn" id="fxIn">Absentees (1 request)</button>' : ''}<button class="btn" id="fxEd">Edit result</button><span class="grow"></span><button class="btn" onclick="closeDlg()">Close</button></div>`);
+  <div class="row" style="margin-top:12px">${m.status === 'finished' ? `<button class="btn pri" id="fxGo">${st === 'ok' ? 'Fetch again' : 'Fetch details now'} (1–2 requests)</button>` : ''}${m.status === 'finished' ? `<button class="btn" id="fxIn">${det && Array.isArray(det.absent) ? 'Ask absentees again' : 'Absentees'} (1 request)</button>` : ''}<button class="btn" id="fxEd">Edit result</button><span class="grow"></span><button class="btn" onclick="closeDlg()">Close</button></div>`);
   const go = $('#fxGo');
   if (go) go.onclick = ev => run(ev.target, async () => {
     const o = await api('fetchOne', { id: r.id });
@@ -705,7 +729,7 @@ async function matchCard(r, reload) {
     const o = await api('injuries', { id: r.id });
     const box = $('#fxMsg');
     if (!o.ok) { box.innerHTML = `<div class="banner warn" style="margin:10px 0"><div>${esc(o.message)}</div></div>`; return; }
-    box.innerHTML = `<div class="card flat" style="margin:10px 0"><b>Absentees listed by the API (${o.count})</b>${o.rows.length ? o.rows.map(x => `<div style="font-size:13px">${esc(x.team || '')}: ${esc(x.player || '')} <span class="mut">· ${esc(x.type || '')} · ${esc(x.reason || '')}</span></div>`).join('') : '<div class="mut" style="font-size:13px">None listed for this match.</div>'}${o.sample ? `<details style="margin-top:6px"><summary class="mut" style="font-size:12px">Raw first row (every field the API sends)</summary><pre style="font-size:11px;white-space:pre-wrap">${esc(JSON.stringify(o.sample, null, 1))}</pre></details>` : ''}<div class="mut" style="font-size:12px;margin-top:4px">${o.left != null ? o.left + ' requests left today' : ''}</div></div>`;
+    box.innerHTML = `<div class="card flat" style="margin:10px 0"><b>Absentees listed by the API (${o.count})${o.saved ? ' · saved' : ''}</b>${o.rows.length ? o.rows.map(x => `<div style="font-size:13px">${esc(x.team || '')}: ${esc(x.player || '')} <span class="mut">· ${esc(x.type || '')} · ${esc(x.reason || '')}</span></div>`).join('') : '<div class="mut" style="font-size:13px">None listed for this match.</div>'}${o.sample ? `<details style="margin-top:6px"><summary class="mut" style="font-size:12px">Raw first row (every field the API sends)</summary><pre style="font-size:11px;white-space:pre-wrap">${esc(JSON.stringify(o.sample, null, 1))}</pre></details>` : ''}<div class="mut" style="font-size:12px;margin-top:4px">${o.left != null ? o.left + ' requests left today' : ''}</div></div>`;
   });
   $('#fxEd').onclick = () => editMatch(r, reload);
 }
@@ -1090,7 +1114,7 @@ VIEWS.log = async m => {
 if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('/admin-sw.js', { scope: '/admin.html' }).catch(() => { }); } catch (e) { } }
 let installEv = null;
 // Bump this together with package.json on every release (see README → Versioning).
-const ADMIN_VERSION = '2.1.4';
+const ADMIN_VERSION = '2.1.5';
 { const v = document.getElementById('admVer'); if (v) v.textContent = 'v' + ADMIN_VERSION; }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; $('#installBtn').classList.remove('hide'); });
 $('#installBtn').onclick = async () => { if (!installEv) return; installEv.prompt(); try { await installEv.userChoice; } catch (e) { } installEv = null; $('#installBtn').classList.add('hide'); };

@@ -4,7 +4,7 @@ import { storeFromEnv } from '../lib/bank-store.js';
 import { runSync, safeEq } from '../lib/sync-run.js';
 import { checkAdminKey, guardStore } from '../lib/guard.js';
 import { syncDue, stampKickoffs, queueMissingStubs } from '../lib/sync-due.js';
-import { fixturesGetter, detailGetter, teamsGetter, transfersGetter, squadGetter, seasonFixturesGetter, coachGetter } from '../lib/apisports.js';
+import { injuriesGetter, fixturesGetter, detailGetter, teamsGetter, transfersGetter, squadGetter, seasonFixturesGetter, coachGetter } from '../lib/apisports.js';
 import { syncSquads } from '../lib/sync-squads.js';
 import { syncCoaches } from '../lib/sync-coaches.js';
 import { syncCoachWatch } from '../lib/coach-chain.js';
@@ -14,6 +14,7 @@ import { hlFetch } from '../lib/highlightly.js';
 import { fdRefresh } from '../lib/fd-scorers.js';
 import { fdFillResults } from '../lib/fd-results.js';
 import { checkApiAlert } from '../lib/api-alert.js';
+import { syncAbsentees } from '../lib/absentees.js';
 import { backfillIds } from '../lib/backfill-ids.js';
 import { coverageWatch, logWatch } from '../lib/coverage-watch.js';
 
@@ -42,6 +43,8 @@ export default async function handler(req, res) {
       try { qd = await queueMissingStubs(store, { getFixtures: fixturesGetter(key) }); } catch (e) { qd = { summary: 'queueing failed: ' + String(e && e.message || e).slice(0, 120) }; }
       let d = { summary: 'skipped' };
       try { d = await syncDetails(store, { getDetail: detailGetter(key), max: 8 }); } catch (e) { d = { summary: 'details failed: ' + String(e && e.message || e).slice(0, 120) }; }
+      let ab = { summary: 'skipped', calls: 0 };      // who is absent for matches still inside the window: only when no details are waiting
+      if (d.calls === 0 && !(d.errors && d.errors.length)) try { ab = await syncAbsentees(store, { getInjuries: injuriesGetter(key), max: 2 }); } catch (e) { ab = { summary: 'absentees failed: ' + String(e && e.message || e).slice(0, 120), calls: 0 }; }
       // squads first (they feed the player cards), then transfers with whatever is left of this run's 3 requests
       let q = { summary: 'skipped', calls: 0 };
       try { q = await syncSquads(store, { getSquad: squadGetter(key), maxRun: 3 }); } catch (e) { q = { summary: 'squads failed: ' + String(e && e.message || e).slice(0, 120), calls: 0 }; }
@@ -63,7 +66,7 @@ export default async function handler(req, res) {
       try { const fk = (process.env.FOOTBALL_DATA_API_KEY || '').trim(); if (fk) fr = await fdFillResults(store, { key: fk, today: new Date().toISOString().slice(0, 10) }); } catch (e) { fr = { summary: 'football-data results failed: ' + String(e && e.message || e).slice(0, 120) }; }
       let al = { alerted: false };      // phone alert when API-Football refuses us (reads the log only)
       try { al = await checkApiAlert(store, process.env); } catch (e) { /* alerts never break the sync */ }
-      return res.status(200).json({ ok: true, alert: al.alerted ? 'sent' : 'none', fdResults: fr.summary, scorers: fd.summary, coverage: cv.summary, highlightly: hl.summary, ran: r.ran, filled: r.filled, pending: r.pending, summary: r.summary, kickoffs: k.summary, queued: qd.summary, details: d.summary, squads: q.summary, coaches: co.summary, coachWatch: cw.summary, transfers: t.summary });
+      return res.status(200).json({ ok: true, alert: al.alerted ? 'sent' : 'none', fdResults: fr.summary, absentees: ab.summary, scorers: fd.summary, coverage: cv.summary, highlightly: hl.summary, ran: r.ran, filled: r.filled, pending: r.pending, summary: r.summary, kickoffs: k.summary, queued: qd.summary, details: d.summary, squads: q.summary, coaches: co.summary, coachWatch: cw.summary, transfers: t.summary });
     } catch (e) { return res.status(500).json({ error: String(e && e.message || e).slice(0, 200) }); }
   }
   const secret = (process.env.CRON_SECRET || '').trim();

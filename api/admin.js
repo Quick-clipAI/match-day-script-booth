@@ -28,7 +28,9 @@ import { clubSuspects, pairKey } from '../lib/club-suspects.js';
 import { normalizeDetail, DETAIL_PROMPT } from '../lib/manual-detail.js';
 import { checkDetail } from '../lib/detail-check.js';
 import { fetchOneDetail } from '../lib/fetch-one.js';
+import { inWindow, absentRows, saveAbsent } from '../lib/absentees.js';
 import { notifyUser } from '../lib/push.js';
+import { notifyAdminApp, saveAdminSub, removeAdminSub, countAdminSubs, pushConfigured } from '../lib/admin-push.js';
 import { findMatch } from '../lib/match-view.js';
 import { linkClubs, readExtraLists } from '../lib/link-clubs.js';
 import { syncSquads, squadStatus, squadPicker, syncSquadClubs } from '../lib/sync-squads.js';
@@ -159,24 +161,25 @@ export default async function handler(req, res) {
         await store.addLog({ kind: 'player-flags', ok: true, summary: `Squad check: ${bank.length} players in our data, ${profs.length} profiles, ${flags.length} difference(s), ${added} new flag(s).` });
         return res.status(200).json({ players: bank.length, profiles: profs.length, found: flags.length, added });
       }
-      case 'testPush': {                     // Overview: send a test notification to the alert phone
-        const uid = String(process.env.ADMIN_ALERT_USER_ID || '').trim();
-        if (!uid) return res.status(200).json({ ok: false, message: 'ADMIN_ALERT_USER_ID is not set in Vercel, so no phone is chosen.' });
-        const r = await notifyUser(process.env, uid, { title: 'Creator Booth admin', body: 'Test alert: your phone is connected.', data: { type: 'test', open: 'admin', go: 'log' } });
-        const message = r.sent ? `Sent to ${r.sent} device(s). Check your phone.` : r.skipped ? 'Push is not configured on the server (FIREBASE_SERVICE_ACCOUNT missing).' : r.error ? 'Push failed: ' + r.error : 'No phone is registered for that account. Open the app signed in and allow notifications.';
-        await store.addLog({ kind: 'alert', ok: !!r.sent, summary: 'Test notification: ' + message });
-        return res.status(200).json({ ok: !!r.sent, message });
+      case 'pushKey': return res.status(200).json({ ok: pushConfigured(process.env), key: process.env.VAPID_PUBLIC_KEY || '', subs: pushConfigured(process.env) ? await countAdminSubs(process.env).catch(() => 0) : 0 });
+      case 'pushSubscribe': {                // the installed admin app asks to receive alerts
+        const r = await saveAdminSub(process.env, body.sub, String(req.headers['user-agent'] || ''));
+        return res.status(200).json(r);
       }
-      case 'injuries': {                     // match card: who API-Football lists as absent for this match (1 request, nothing saved)
-        const m = await findMatch(store, { id: String(body.id || '') });
-        if (!m) return fail(res, 404, 'That match is not in the data bank.');
-        const d = await store.getDetail(m.id).catch(() => null);
-        if (!d || !d.api_fixture_id) return res.status(200).json({ ok: false, message: 'This match has no API-Football fixture id yet. Tap "Fetch details now" first.' });
-        const j = await injuriesGetter((process.env.API_SPORTS_KEY || '').trim())({ fixture: d.api_fixture_id });
-        const err = j && j.errors && !Array.isArray(j.errors) ? Object.values(j.errors).join('; ') : '';
-        if (err) return res.status(200).json({ ok: false, message: 'API-Football refused: ' + err, left: j.__left ?? null });
-        const rows = ((j && j.response) || []).map(x => ({ player: x.player && x.player.name, team: x.team && x.team.name, type: x.player && x.player.type, reason: x.player && x.player.reason }));
-        return res.status(200).json({ ok: true, count: rows.length, rows, left: j.__left ?? null, sample: (j && j.response && j.response[0]) || null });
+      case 'pushUnsubscribe': return res.status(200).json(await removeAdminSub(process.env, String(body.endpoint || '')));
+      case 'testPush': {                     // Overview: send a test alert (to the admin app; the main app is the fallback)
+        const payload = { title: 'Creator Booth admin', body: 'Test alert: your phone is connected.', url: '/admin.html?go=log', tag: 'test' };
+        const a = await notifyAdminApp(process.env, payload);
+        let message, ok = !!a.sent;
+        if (a.sent) message = `Sent to the CB Admin app on ${a.sent} device(s). Check your phone.`;
+        else {
+          const uid = String(process.env.ADMIN_ALERT_USER_ID || '').trim();
+          const f = uid ? await notifyUser(process.env, uid, { ...payload, data: { type: 'test', open: 'admin', go: 'log' } }) : { sent: 0 };
+          ok = !!f.sent;
+          message = (a.skipped ? 'Admin alerts are not set up on the server. ' : a.error ? 'The admin app could not be reached: ' + a.error + '. ' : 'This phone is not subscribed yet: tap "Turn on alerts on this phone" first. ') + (f.sent ? 'Sent through the main Creator Booth app instead (it opens Admin in the browser).' : 'Nothing was sent.');
+        }
+        await store.addLog({ kind: 'alert', ok, summary: 'Test notification: ' + message });
+        return res.status(200).json({ ok, message });
       }
       case 'fetchOne': {                     // match card: fetch the details of ONE finished match now (1-2 API-Football requests)
         const m = await findMatch(store, { id: String(body.id || '') });

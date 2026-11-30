@@ -4,6 +4,15 @@
 
 A football-only AI chat app for fans and creators: match and player analysis, research with sources, match-day scripts and club banter, backed by Gemini's live Google Search, our own checked **data bank** (fixtures, results, tables, facts) and real match/coach data (API-Football), not just whatever the model remembers from training. Runs as a website and as an Android app (see the `creator-booth-app` project).
 
+## Admin 2.1.5 — Absentees saved automatically, alerts open the CB Admin app, request-waste fixes
+
+- **Alerts now go to the installed CB Admin app itself** (Web Push, no new package). On Overview tap **Turn on alerts on this phone** once inside the installed CB Admin app and allow notifications; **Send test notification** then reaches that app, and tapping an alert opens CB Admin and, after you unlock it, the Log. Until a phone is subscribed, alerts still go to the main Creator Booth app (which opens Admin in the browser). Needs the Vercel variables `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (set) and the table `admin_push_subs` (created; also in `supabase/bank.sql`).
+- **Absentees are saved automatically.** For finished matches whose day is still inside the free plan's date window, oldest day first, the 20-minute job asks API-Football who is absent (type and reason; the API gives no return date) and stores it in the match's detail (`absent`; an empty list means "asked, nobody listed"). It costs 1 request per match, runs only when no match details are waiting and 30+ requests are left, takes at most 2 a run, asks each match once and pauses an hour after an API error. The match card shows the saved list; the **Absentees** button asks (and saves) by hand.
+- **No request is sent for a match outside the date window.** *Fetch details now* and *Absentees* on the match card now refuse older matches with a plain message and send nothing.
+- **Fix: Coach watch repeated one failing request.** Saving a coach change (Arsenal) failed with "All object keys must match" and the job asked the API again every 10 minutes (8 requests in a morning). The save now groups rows by their keys, and coach watch pauses 3 hours after any error.
+- **Kick-off stamping no longer asks for matches whose date is only a schedule guess** (the Saudi rows), which cost 2 requests every 6 hours for nothing.
+- *About the red "Coverage watch ... already past it" Log lines:* they cost no requests. They list finished matches that have no details and whose day left the window; they disappear when the details are loaded another way (file import).
+
 ## Admin 2.1.4 — Alert taps open the Log
 
 - **Admin opens on the page named in the link** (`admin.html?go=log`). The alert and test notifications now carry that link, so after you unlock, the Log opens.

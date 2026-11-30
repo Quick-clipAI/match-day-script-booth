@@ -112,3 +112,14 @@ revoke all on sequence public.bank_facts_id_seq, public.bank_log_id_seq, public.
 -- coach names merged by hand (every spelling -> one canonical name), see Admin 1.9.9
 create table if not exists public.bank_coach_names (alias text primary key, canonical text not null, created_at timestamptz not null default now());
 alter table public.bank_coach_names enable row level security;
+
+-- Admin 2.2.0: Web Push subscriptions of the installed CB Admin app (service key only; no policies on purpose)
+create table if not exists public.admin_push_subs (
+  endpoint text primary key,
+  p256dh text not null,
+  auth text not null,
+  ua text,
+  created_at timestamptz not null default now()
+);
+alter table public.admin_push_subs enable row level security;
+revoke all on public.admin_push_subs from anon, authenticated;
