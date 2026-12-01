@@ -40,6 +40,13 @@ await t('logWatch: logs when closing/missed, not twice in a row, but again when 
   assert.equal((await logWatch(s, { ...rep, missed: 3 }, NOW + 2000)).logged, true);
   assert.equal((await logWatch(s, { closing: 0, missed: 0, items: [] }, NOW)).logged, false);
 });
+await t('logWatch: matches past the window are logged once, as information, and never repeated', async () => {
+  const s = createMemoryStore(); const rep = { closing: 0, missed: 8, items: [{ state: 'missed', home: 'A', away: 'B', date: '2026-11-25' }] };
+  assert.equal((await logWatch(s, rep, NOW)).logged, true);
+  const l = (await s.recentLogs(5))[0]; assert.equal(l.ok, true); assert.match(l.summary, /no requests/);
+  assert.equal((await logWatch(s, rep, NOW + 7 * 3600000)).logged, false);
+  assert.equal((await logWatch(s, rep, NOW + 30 * 3600000)).logged, false);
+});
 await t('syncDue asks the OLDEST due day first when requests are limited', async () => {
   const s = createMemoryStore();
   await s.upsertMatches([m({ date: '2026-11-13', home: 'A', away: 'B', status: 'scheduled', kickoff: '2026-11-13T15:00:00Z' }), m({ date: '2026-11-14', home: 'C', away: 'D', status: 'scheduled', kickoff: '2026-11-14T08:00:00Z' })]);

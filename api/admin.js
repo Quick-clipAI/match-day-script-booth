@@ -30,7 +30,7 @@ import { checkDetail } from '../lib/detail-check.js';
 import { fetchOneDetail } from '../lib/fetch-one.js';
 import { inWindow, absentRows, saveAbsent } from '../lib/absentees.js';
 import { notifyUser } from '../lib/push.js';
-import { notifyAdminApp, saveAdminSub, removeAdminSub, countAdminSubs, pushConfigured } from '../lib/admin-push.js';
+import { notifyAdminApp, saveAdminSub, removeAdminSub, countAdminSubs, pushConfigured, saveAdminToken, removeAdminToken, countAdminTokens, fcmConfigured } from '../lib/admin-push.js';
 import { findMatch } from '../lib/match-view.js';
 import { linkClubs, readExtraLists } from '../lib/link-clubs.js';
 import { syncSquads, squadStatus, squadPicker, syncSquadClubs } from '../lib/sync-squads.js';
@@ -161,7 +161,9 @@ export default async function handler(req, res) {
         await store.addLog({ kind: 'player-flags', ok: true, summary: `Squad check: ${bank.length} players in our data, ${profs.length} profiles, ${flags.length} difference(s), ${added} new flag(s).` });
         return res.status(200).json({ players: bank.length, profiles: profs.length, found: flags.length, added });
       }
-      case 'pushKey': return res.status(200).json({ ok: pushConfigured(process.env), key: process.env.VAPID_PUBLIC_KEY || '', subs: pushConfigured(process.env) ? await countAdminSubs(process.env).catch(() => 0) : 0 });
+      case 'pushKey': return res.status(200).json({ ok: pushConfigured(process.env), key: process.env.VAPID_PUBLIC_KEY || '', fcm: fcmConfigured(process.env), subs: pushConfigured(process.env) ? await countAdminSubs(process.env).catch(() => 0) : 0, tokens: fcmConfigured(process.env) ? await countAdminTokens(process.env).catch(() => 0) : 0 });
+      case 'pushToken': return res.status(200).json(await saveAdminToken(process.env, body.token, String(req.headers['user-agent'] || '')));   // the CB Admin Android app registers its Firebase token
+      case 'pushTokenOff': return res.status(200).json(await removeAdminToken(process.env, String(body.token || '')));
       case 'pushSubscribe': {                // the installed admin app asks to receive alerts
         const r = await saveAdminSub(process.env, body.sub, String(req.headers['user-agent'] || ''));
         return res.status(200).json(r);
@@ -171,12 +173,12 @@ export default async function handler(req, res) {
         const payload = { title: 'Creator Booth admin', body: 'Test alert: your phone is connected.', url: '/admin.html?go=log', tag: 'test' };
         const a = await notifyAdminApp(process.env, payload);
         let message, ok = !!a.sent;
-        if (a.sent) message = `Sent to the CB Admin app on ${a.sent} device(s). Check your phone.`;
+        if (a.sent) message = `Sent to CB Admin on ${a.sent} device(s). Check your phone.`;
         else {
           const uid = String(process.env.ADMIN_ALERT_USER_ID || '').trim();
           const f = uid ? await notifyUser(process.env, uid, { ...payload, data: { type: 'test', open: 'admin', go: 'log' } }) : { sent: 0 };
           ok = !!f.sent;
-          message = (a.skipped ? 'Admin alerts are not set up on the server. ' : a.error ? 'The admin app could not be reached: ' + a.error + '. ' : 'This phone is not subscribed yet: tap "Turn on alerts on this phone" first. ') + (f.sent ? 'Sent through the main Creator Booth app instead (it opens Admin in the browser).' : 'Nothing was sent.');
+          message = (a.skipped ? 'Admin alerts are not set up on the server. ' : a.error ? 'The admin app could not be reached: ' + a.error + '. ' : 'No phone has turned on admin alerts yet: open CB Admin, Overview, tap "Turn on alerts on this phone". ') + (f.sent ? 'Sent through the main Creator Booth app instead (it opens Admin in the browser).' : 'Nothing was sent.');
         }
         await store.addLog({ kind: 'alert', ok, summary: 'Test notification: ' + message });
         return res.status(200).json({ ok, message });

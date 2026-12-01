@@ -205,24 +205,57 @@ function lock() {
 }
 const splash = (on, solid) => { const el = $('#splash'); el.classList.toggle('on', !!on); el.classList.toggle('solid', !!on && !!solid); };
 
-// ---- alerts to THIS installed admin app (Web Push). Tapping an alert opens the admin app on the Log.
+// ---- alerts to this phone. Inside the CB Admin Android app: a normal Firebase notification (token saved on the server). In a browser: Web Push.
+// Tapping an alert opens CB Admin; after you unlock it the Log opens.
 const b64uToBytes = k => { const p = '='.repeat((4 - k.length % 4) % 4), r = atob((k + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
+const capNative = () => { try { const C = window.Capacitor; return C && (C.isNativePlatform ? C.isNativePlatform() : C.getPlatform && C.getPlatform() !== 'web') ? C : null; } catch (e) { return null; } };
+const PNcall = (m, o) => { const C = capNative(); if (!C) throw new Error('not the app'); const P = C.Plugins && C.Plugins.PushNotifications; if (P && typeof P[m] === 'function') return P[m](o || {}); if (C.nativePromise) return C.nativePromise('PushNotifications', m, o || {}); throw new Error('This CB Admin app file has no alert support yet. Install the newest CB Admin app file.'); };
+const PNlisten = (ev, cb) => { const C = capNative(); const P = C && C.Plugins && C.Plugins.PushNotifications; if (P && typeof P.addListener === 'function') return P.addListener(ev, cb); if (C && C.addListener) return C.addListener('PushNotifications', ev, cb); throw new Error('no listener support'); };
+const lsGet = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, lsSet = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { } };
 async function pushReg() { if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null; try { return await navigator.serviceWorker.getRegistration('/admin.html') || await navigator.serviceWorker.ready; } catch (e) { return null; } }
 async function pushState() {
-  const el = document.getElementById('tState'); if (!el) return;
-  const reg = await pushReg(); if (!reg) { el.textContent = 'Alerts: this browser cannot receive them. Open the installed CB Admin app.'; return; }
+  const el = document.getElementById('tState'); if (!el) return; const b = document.getElementById('tOn');
+  if (capNative()) {
+    const on = !!lsGet('cb_alerts_token');
+    el.textContent = on ? 'Alerts: on for this phone. Tapping one opens CB Admin on the Log.' : 'Alerts: off for this phone.';
+    if (b) b.textContent = on ? 'Alerts are on (tap to refresh)' : 'Turn on alerts on this phone'; return;
+  }
+  const reg = await pushReg(); if (!reg) { el.textContent = 'Alerts: open the CB Admin app (or Chrome) to turn them on.'; return; }
   let sub = null; try { sub = await reg.pushManager.getSubscription(); } catch (e) { }
-  el.textContent = sub ? 'Alerts: on for this phone. Tapping one opens CB Admin on the Log.' : Notification.permission === 'denied' ? 'Alerts: blocked. Allow notifications for CB Admin in the phone settings.' : 'Alerts: off for this phone.';
-  const b = document.getElementById('tOn'); if (b) b.textContent = sub ? 'Alerts are on (tap to refresh)' : 'Turn on alerts on this phone';
+  el.textContent = sub ? 'Alerts: on for this browser.' : Notification.permission === 'denied' ? 'Alerts: blocked. Allow notifications for this site in the phone settings.' : 'Alerts: off for this browser.';
+  if (b) b.textContent = sub ? 'Alerts are on (tap to refresh)' : 'Turn on alerts on this phone';
+}
+async function nativeRegister() {                 // asks Firebase for this phone's token and gives it to the server
+  const got = new Promise((ok, no) => { const t = setTimeout(() => no(new Error('Firebase did not answer. Check the phone is online and the app file was built with the Firebase file.')), 20000);
+    PNlisten('registration', x => { clearTimeout(t); ok(x.value); }); PNlisten('registrationError', x => { clearTimeout(t); no(new Error((x && x.error) || 'Firebase refused')); }); });
+  await PNcall('register'); const token = await got;
+  const r = await api('pushToken', { token }); if (!r.ok) throw new Error(r.error || 'The server could not save this phone.');
+  lsSet('cb_alerts_token', token); return token;
 }
 async function enableAlerts() {
-  const reg = await pushReg(); if (!reg) return 'This browser cannot receive alerts. Open the installed CB Admin app.';
+  if (capNative()) {
+    try {
+      const k = await api('pushKey'); if (!k.fcm) return 'Alerts are not set up on the server yet (Firebase missing).';
+      const p = await PNcall('requestPermissions'); if (p.receive !== 'granted') return 'Notifications were not allowed. Allow them for CB Admin in the phone settings.';
+      await nativeRegister(); return 'On: this phone will get admin alerts.';
+    } catch (e) { return String(e && e.message || e).slice(0, 180); }
+  }
+  const reg = await pushReg(); if (!reg) return 'This browser cannot receive alerts. Open the CB Admin app.';
   const k = await api('pushKey'); if (!k.ok || !k.key) return 'Alerts are not set up on the server yet.';
   const perm = await Notification.requestPermission(); if (perm !== 'granted') return 'Notifications were not allowed.';
   let sub = await reg.pushManager.getSubscription();
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(k.key) });
   const r = await api('pushSubscribe', { sub: sub.toJSON() }); if (!r.ok) return r.error || 'Could not save this phone.';
   return 'On: this phone will get admin alerts.';
+}
+let alertsWired = false;
+function wireAlerts() {                           // after unlock: keep the token fresh, open the Log when an alert is tapped, toast alerts that arrive while the app is open
+  if (alertsWired || !capNative()) return; alertsWired = true;
+  try {
+    PNlisten('pushNotificationActionPerformed', a => { const d = (a && a.notification && a.notification.data) || {}; if (d.open !== 'admin') return; const t = d.go || 'log'; if (KEY && TABS.some(x => x[0] === t)) go(t); else goAfterLogin = t; });
+    PNlisten('pushNotificationReceived', n => { toast((n && (n.title || n.body)) ? [n.title, n.body].filter(Boolean).join(': ') : 'Admin alert', 'bad'); });
+    if (lsGet('cb_alerts_token')) nativeRegister().catch(() => { });      // token rotation: quietly refresh it
+  } catch (e) { alertsWired = false; }
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', ev => { const t = ev.data && ev.data.go; if (t && typeof TABS !== 'undefined' && TABS.some(x => x[0] === t) && KEY) go(t); });
 let goAfterLogin = ''; try { goAfterLogin = new URLSearchParams(location.search).get('go') || ''; } catch (e) { }   // set by an alert notification: ?go=log
@@ -236,6 +269,7 @@ async function tryLogin(given) {
     try { sessionStorage.setItem('cb_admin', KEY); } catch (e) { }
     try { if (window.PasswordCredential && navigator.credentials) await navigator.credentials.store(new PasswordCredential({ id: $('#user').value || 'admin', password: KEY, name: 'Creator Booth admin' })); } catch (e) { }
     $('#loginView').classList.add('hide'); $('#appView').classList.remove('hide'); await boot();
+    wireAlerts();
     if (goAfterLogin) { const t = goAfterLogin; goAfterLogin = ''; if (TABS.some(x => x[0] === t)) await go(t); }
   } catch (e) { KEY = ''; $('#loginErr').textContent = e.message; $('#loginView').classList.remove('hide'); }
   finally { busy(b, false); splash(false); }
@@ -1114,7 +1148,7 @@ VIEWS.log = async m => {
 if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('/admin-sw.js', { scope: '/admin.html' }).catch(() => { }); } catch (e) { } }
 let installEv = null;
 // Bump this together with package.json on every release (see README → Versioning).
-const ADMIN_VERSION = '2.1.5';
+const ADMIN_VERSION = '2.1.6';
 { const v = document.getElementById('admVer'); if (v) v.textContent = 'v' + ADMIN_VERSION; }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; $('#installBtn').classList.remove('hide'); });
 $('#installBtn').onclick = async () => { if (!installEv) return; installEv.prompt(); try { await installEv.userChoice; } catch (e) { } installEv = null; $('#installBtn').classList.add('hide'); };

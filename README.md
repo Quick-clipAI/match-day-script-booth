@@ -4,6 +4,12 @@
 
 A football-only AI chat app for fans and creators: match and player analysis, research with sources, match-day scripts and club banter, backed by Gemini's live Google Search, our own checked **data bank** (fixtures, results, tables, facts) and real match/coach data (API-Football), not just whatever the model remembers from training. Runs as a website and as an Android app (see the `creator-booth-app` project).
 
+## Admin 2.1.6 — Alerts for the CB Admin app, calmer Log
+
+- **Alerts for the CB Admin Android app (Firebase).** CB Admin is only a shell around this page, and an Android shell cannot use browser alerts, so the app registers its own Firebase token (table `admin_device_tokens`; saved by the admin actions `pushToken` / `pushTokenOff`) and the server sends it a normal Firebase notification with the existing `FIREBASE_SERVICE_ACCOUNT`. Tapping it opens CB Admin and, after you unlock, the Log. The browser (Web Push) way from 2.1.5 stays for Chrome. Alerts go to CB Admin first; the main Creator Booth app is only the fallback when no admin phone is registered. **Needs the new CB Admin app file (v1.2.0)**, built with the Firebase file for `com.creatorbooth.admin` (see that repo's README).
+- **Log: matches past the API window are written down once, not every 6 hours, and are no longer marked "failed".** The line now says "no requests sent". Only matches still inside the window (still fetchable) are reminded every 6 hours.
+- **Coach watch no longer runs back to back.** The slow re-check of every club's coach now waits at least 2 hours between requests (still at most 8 a day); vacancies are unaffected.
+
 ## Admin 2.1.5 — Absentees saved automatically, alerts open the CB Admin app, request-waste fixes
 
 - **Alerts now go to the installed CB Admin app itself** (the commit message calls this release 2.2.0; the number is 2.1.5) (Web Push, no new package). On Overview tap **Turn on alerts on this phone** once inside the installed CB Admin app and allow notifications; **Send test notification** then reaches that app, and tapping an alert opens CB Admin and, after you unlock it, the Log. Until a phone is subscribed, alerts still go to the main Creator Booth app (which opens Admin in the browser). Needs the Vercel variables `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (set) and the table `admin_push_subs` (created; also in `supabase/bank.sql`).

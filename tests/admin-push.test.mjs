@@ -33,3 +33,16 @@ test('notifyAdminApp sends to each subscription and drops a dead one', async () 
   assert.equal(r.sent, 1); assert.ok(calls.some(([m, u2]) => m === 'DELETE' && u2.includes('dead')));
 });
 test('not configured: nothing is sent and it says so', async () => assert.deepEqual(await notifyAdminApp({}, {}), { sent: 0, skipped: 'not configured' }));
+test('notifyAdminApp also reaches the CB Admin app through Firebase, and drops a dead token', async () => {
+  const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const sa = { client_email: 'x@y.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }), project_id: 'proj' };
+  const env = { FIREBASE_SERVICE_ACCOUNT: JSON.stringify(sa), SUPABASE_URL: 'https://db.example', SUPABASE_SERVICE_KEY: 'x' };
+  const sent = []; const f = async (url, init = {}) => {
+    if (url.includes('oauth2')) return { ok: true, json: async () => ({ access_token: 't', expires_in: 3600 }) };
+    if (url.includes('/admin_device_tokens?select')) return { ok: true, json: async () => [{ token: 'good-token-aaaaaaaaaaaaaaaaaaaa' }, { token: 'dead-token-bbbbbbbbbbbbbbbbbbbb' }] };
+    if (url.includes('fcm.googleapis.com')) { const b = JSON.parse(init.body).message; sent.push(b); return b.token.startsWith('dead') ? { ok: false, status: 404, json: async () => ({ error: { status: 'UNREGISTERED' } }) } : { ok: true }; }
+    return { ok: true, json: async () => [] }; };
+  const calls = []; const f2 = async (u, i) => { calls.push([i && i.method, u]); return f(u, i); };
+  const r = await notifyAdminApp(env, { title: 'T', body: 'B', url: '/admin.html?go=log', tag: 'api-alert' }, f2);
+  assert.equal(r.sent, 1); assert.equal(sent[0].data.open, 'admin'); assert.equal(sent[0].data.go, 'log'); assert.ok(calls.some(([m, u]) => m === 'DELETE' && u.includes('dead-token')));
+});
