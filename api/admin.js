@@ -170,6 +170,7 @@ export default async function handler(req, res) {
       }
       case 'pushUnsubscribe': return res.status(200).json(await removeAdminSub(process.env, String(body.endpoint || '')));
       case 'testPush': {                     // Overview: send a test alert (to the admin app; the main app is the fallback)
+        const delay = Math.min(20, Math.max(0, Number(body.delay) || 0)); if (delay) await new Promise(r => setTimeout(r, delay * 1000));   // lets you leave the app first: an open app shows the alert inside the page, not in the phone's tray
         const payload = { title: 'Creator Booth admin', body: 'Test alert: your phone is connected.', url: '/admin.html?go=log', tag: 'test' };
         const a = await notifyAdminApp(process.env, payload);
         let message, ok = !!a.sent;

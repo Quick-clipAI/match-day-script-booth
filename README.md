@@ -4,6 +4,10 @@
 
 A football-only AI chat app for fans and creators: match and player analysis, research with sources, match-day scripts and club banter, backed by Gemini's live Google Search, our own checked **data bank** (fixtures, results, tables, facts) and real match/coach data (API-Football), not just whatever the model remembers from training. Runs as a website and as an Android app (see the `creator-booth-app` project).
 
+## Admin 2.1.7 — Test alert with a 15 second delay
+
+- **"Test in 15 s (leave the app)" button** next to the test notification. While CB Admin is open and in front, Android does not draw an alert in the tray: the app shows it as a message inside the page instead (that is what happened in the first test). The delayed test gives you time to press Home so you see the real phone alert and can tap it.
+
 ## Admin 2.1.6 — Alerts for the CB Admin app, calmer Log
 
 - **Alerts for the CB Admin Android app (Firebase).** CB Admin is only a shell around this page, and an Android shell cannot use browser alerts, so the app registers its own Firebase token (table `admin_device_tokens`; saved by the admin actions `pushToken` / `pushTokenOff`) and the server sends it a normal Firebase notification with the existing `FIREBASE_SERVICE_ACCOUNT`. Tapping it opens CB Admin and, after you unlock, the Log. The browser (Web Push) way from 2.1.5 stays for Chrome. Alerts go to CB Admin first; the main Creator Booth app is only the fallback when no admin phone is registered. **Needs the new CB Admin app file (v1.2.0)**, built with the Firebase file for `com.creatorbooth.admin` (see that repo's README).

@@ -379,9 +379,10 @@ VIEWS.overview = async m => {
     }).join('') : `<p class="mut" style="margin:8px 0 0;font-size:14px">Nothing stored yet.</p>`;
     return `<div class="lg"><div class="row"><h3 class="grow">${esc(l.name)}</h3>${l.hasOf && !seasons.length ? `<button class="btn sm" data-of="${l.key}">Load</button>` : ''}</div>${body}</div>`;
   }).join('');
-  m.innerHTML = head('Bank at a glance', 'Tap a season to see its matches.') + banner + watch + `<div id="coachCheck"></div>` + env + `<div class="row" style="margin:8px 0;gap:8px;flex-wrap:wrap"><button class="btn sm" id="tOn">Turn on alerts on this phone</button><button class="btn sm" id="tPush">Send test notification</button></div><p class="mut" id="tState" style="font-size:12px;margin:0 0 8px"></p>` + `<div class="card flat">${cards}</div>`;
+  m.innerHTML = head('Bank at a glance', 'Tap a season to see its matches.') + banner + watch + `<div id="coachCheck"></div>` + env + `<div class="row" style="margin:8px 0;gap:8px;flex-wrap:wrap"><button class="btn sm" id="tOn">Turn on alerts on this phone</button><button class="btn sm" id="tPush">Send test notification</button><button class="btn sm" id="tPush2">Test in 15 s (leave the app)</button></div><p class="mut" id="tState" style="font-size:12px;margin:0 0 8px"></p>` + `<div class="card flat">${cards}</div>`;
   loadCoachCheck(m.querySelector('#coachCheck'));
   $('#tPush').onclick = ev => run(ev.target, async () => { const o = await api('testPush', {}); toast(o.message, o.ok ? 'ok' : 'bad'); });
+  $('#tPush2').onclick = ev => { toast('Sending in 15 seconds: press Home now, then watch the top of the phone.', 'ok'); api('testPush', { delay: 15 }).then(o => toast(o.message, o.ok ? 'ok' : 'bad')).catch(() => { }); };
   pushState();
   $('#tOn').onclick = ev => run(ev.target, async () => { const o = await enableAlerts(); toast(o, /^On/.test(o) ? 'ok' : 'bad'); await pushState(); });
   m.querySelectorAll('.seas').forEach(e => e.onclick = () => { state.filters = { league: e.dataset.l, season: e.dataset.s, club: '', mode: 'all', from: '', to: '', order: 'asc' }; go('matches'); });
@@ -1148,7 +1149,7 @@ VIEWS.log = async m => {
 if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('/admin-sw.js', { scope: '/admin.html' }).catch(() => { }); } catch (e) { } }
 let installEv = null;
 // Bump this together with package.json on every release (see README → Versioning).
-const ADMIN_VERSION = '2.1.6';
+const ADMIN_VERSION = '2.1.7';
 { const v = document.getElementById('admVer'); if (v) v.textContent = 'v' + ADMIN_VERSION; }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; $('#installBtn').classList.remove('hide'); });
 $('#installBtn').onclick = async () => { if (!installEv) return; installEv.prompt(); try { await installEv.userChoice; } catch (e) { } installEv = null; $('#installBtn').classList.add('hide'); };
