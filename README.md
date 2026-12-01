@@ -4,6 +4,11 @@
 
 A football-only AI chat app for fans and creators: match and player analysis, research with sources, match-day scripts and club banter, backed by Gemini's live Google Search, our own checked **data bank** (fixtures, results, tables, facts) and real match/coach data (API-Football), not just whatever the model remembers from training. Runs as a website and as an Android app (see the `creator-booth-app` project).
 
+## Admin 2.1.8 — Restore Absentees action, try-anyway button
+
+- **Fix: the match card's "Absentees" button did nothing since 2.1.5.** When the alert code was added, the server action `injuries` was deleted by mistake. It is back. A new test (`tests/admin-actions.test.mjs`) now checks that every action `admin.html` calls exists in `api/admin.js`, so this cannot happen silently again. (The automatic absentees job in the 20-minute run was not affected.)
+- **Absentees for a match outside the date window:** the card says no request was sent and offers **Try anyway (1 request)**, in case API-Football still answers for that fixture. Nothing is asked unless you tap it.
+
 ## Admin 2.1.7 — Test alert with a 15 second delay
 
 - **"Test in 15 s (leave the app)" button** next to the test notification. While CB Admin is open and in front, Android does not draw an alert in the tray: the app shows it as a message inside the page instead (that is what happened in the first test). The delayed test gives you time to press Home so you see the real phone alert and can tap it.

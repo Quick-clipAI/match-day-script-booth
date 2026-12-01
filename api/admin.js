@@ -184,6 +184,18 @@ export default async function handler(req, res) {
         await store.addLog({ kind: 'alert', ok, summary: 'Test notification: ' + message });
         return res.status(200).json({ ok, message });
       }
+      case 'injuries': {                     // match card: who API-Football lists as absent for this match (1 request); saved into the match's detail
+        const m = await findMatch(store, { id: String(body.id || '') });
+        if (!m) return fail(res, 404, 'That match is not in the data bank.');
+        if (!inWindow(m) && body.force !== true) return res.status(200).json({ ok: false, outside: true, message: "This match's day is outside the free plan's date window, so API-Football may refuse it. No request was sent." });   // force = you chose to try it anyway (1 request)
+        const d = await store.getDetail(m.id).catch(() => null);
+        if (!d || !d.api_fixture_id) return res.status(200).json({ ok: false, message: 'This match has no API-Football fixture id yet. Tap "Fetch details now" first.' });
+        const j = await injuriesGetter((process.env.API_SPORTS_KEY || '').trim())({ fixture: d.api_fixture_id });
+        const err = j && j.errors && !Array.isArray(j.errors) ? Object.values(j.errors).join('; ') : '';
+        if (err) return res.status(200).json({ ok: false, message: 'API-Football refused: ' + err, left: j.__left ?? null });
+        const rows = absentRows(j); const saved = await saveAbsent(store, m.id, rows);
+        return res.status(200).json({ ok: true, count: rows.length, rows, saved, left: j.__left ?? null, sample: (j && j.response && j.response[0]) || null });
+      }
       case 'fetchOne': {                     // match card: fetch the details of ONE finished match now (1-2 API-Football requests)
         const m = await findMatch(store, { id: String(body.id || '') });
         if (!m) return fail(res, 404, 'That match is not in the data bank.');

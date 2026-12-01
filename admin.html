@@ -763,7 +763,11 @@ async function matchCard(r, reload) {
   if (inj) inj.onclick = ev => run(ev.target, async () => {
     const o = await api('injuries', { id: r.id });
     const box = $('#fxMsg');
-    if (!o.ok) { box.innerHTML = `<div class="banner warn" style="margin:10px 0"><div>${esc(o.message)}</div></div>`; return; }
+    if (!o.ok) {
+      box.innerHTML = `<div class="banner warn" style="margin:10px 0"><div>${esc(o.message)}</div>${o.outside ? '<div style="margin-top:8px"><button class="btn sm" id="fxTry">Try anyway (1 request)</button></div>' : ''}</div>`;
+      const t = $('#fxTry'); if (t) t.onclick = ev2 => run(ev2.target, async () => { const o2 = await api('injuries', { id: r.id, force: true }); toast(o2.message || (o2.ok ? 'Saved ' + o2.count + ' absentees.' : 'No answer'), o2.ok ? 'ok' : 'bad'); if (o2.ok) await matchCard(r, reload); else box.innerHTML = `<div class="banner warn" style="margin:10px 0"><div>${esc(o2.message || '')}</div></div>`; });
+      return;
+    }
     box.innerHTML = `<div class="card flat" style="margin:10px 0"><b>Absentees listed by the API (${o.count})${o.saved ? ' · saved' : ''}</b>${o.rows.length ? o.rows.map(x => `<div style="font-size:13px">${esc(x.team || '')}: ${esc(x.player || '')} <span class="mut">· ${esc(x.type || '')} · ${esc(x.reason || '')}</span></div>`).join('') : '<div class="mut" style="font-size:13px">None listed for this match.</div>'}${o.sample ? `<details style="margin-top:6px"><summary class="mut" style="font-size:12px">Raw first row (every field the API sends)</summary><pre style="font-size:11px;white-space:pre-wrap">${esc(JSON.stringify(o.sample, null, 1))}</pre></details>` : ''}<div class="mut" style="font-size:12px;margin-top:4px">${o.left != null ? o.left + ' requests left today' : ''}</div></div>`;
   });
   $('#fxEd').onclick = () => editMatch(r, reload);
@@ -1149,7 +1153,7 @@ VIEWS.log = async m => {
 if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('/admin-sw.js', { scope: '/admin.html' }).catch(() => { }); } catch (e) { } }
 let installEv = null;
 // Bump this together with package.json on every release (see README → Versioning).
-const ADMIN_VERSION = '2.1.7';
+const ADMIN_VERSION = '2.1.8';
 { const v = document.getElementById('admVer'); if (v) v.textContent = 'v' + ADMIN_VERSION; }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; $('#installBtn').classList.remove('hide'); });
 $('#installBtn').onclick = async () => { if (!installEv) return; installEv.prompt(); try { await installEv.userChoice; } catch (e) { } installEv = null; $('#installBtn').classList.add('hide'); };
