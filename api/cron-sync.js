@@ -4,6 +4,7 @@ import { storeFromEnv } from '../lib/bank-store.js';
 import { runSync, safeEq } from '../lib/sync-run.js';
 import { checkAdminKey, guardStore } from '../lib/guard.js';
 import { syncDue, stampKickoffs, queueMissingStubs } from '../lib/sync-due.js';
+import { syncDayFixtures } from '../lib/day-fixtures.js';
 import { injuriesGetter, fixturesGetter, detailGetter, teamsGetter, transfersGetter, squadGetter, seasonFixturesGetter, coachGetter } from '../lib/apisports.js';
 import { syncSquads } from '../lib/sync-squads.js';
 import { syncCoaches } from '../lib/sync-coaches.js';
@@ -36,6 +37,8 @@ export default async function handler(req, res) {
     }
     try {
       const key = (process.env.API_SPORTS_KEY || '').trim();
+      let dy = { summary: 'skipped' };      // the morning check: matches the API lists today/tomorrow on another day than our schedule are moved first
+      try { dy = await syncDayFixtures(store, { getFixtures: fixturesGetter(key) }); } catch (e) { dy = { summary: 'morning check failed: ' + String(e && e.message || e).slice(0, 120) }; }
       const r = await syncDue(store, { getFixtures: fixturesGetter(key) });
       let k = { summary: 'skipped' };
       try { k = await stampKickoffs(store, { getFixtures: fixturesGetter(key) }); } catch (e) { k = { summary: 'kick-off stamping failed: ' + String(e && e.message || e).slice(0, 120) }; }
@@ -66,7 +69,7 @@ export default async function handler(req, res) {
       try { const fk = (process.env.FOOTBALL_DATA_API_KEY || '').trim(); if (fk) fr = await fdFillResults(store, { key: fk, today: new Date().toISOString().slice(0, 10) }); } catch (e) { fr = { summary: 'football-data results failed: ' + String(e && e.message || e).slice(0, 120) }; }
       let al = { alerted: false };      // phone alert when API-Football refuses us (reads the log only)
       try { al = await checkApiAlert(store, process.env); } catch (e) { /* alerts never break the sync */ }
-      return res.status(200).json({ ok: true, alert: al.alerted ? 'sent' : 'none', fdResults: fr.summary, absentees: ab.summary, scorers: fd.summary, coverage: cv.summary, highlightly: hl.summary, ran: r.ran, filled: r.filled, pending: r.pending, summary: r.summary, kickoffs: k.summary, queued: qd.summary, details: d.summary, squads: q.summary, coaches: co.summary, coachWatch: cw.summary, transfers: t.summary });
+      return res.status(200).json({ ok: true, morning: dy.summary, alert: al.alerted ? 'sent' : 'none', fdResults: fr.summary, absentees: ab.summary, scorers: fd.summary, coverage: cv.summary, highlightly: hl.summary, ran: r.ran, filled: r.filled, pending: r.pending, summary: r.summary, kickoffs: k.summary, queued: qd.summary, details: d.summary, squads: q.summary, coaches: co.summary, coachWatch: cw.summary, transfers: t.summary });
     } catch (e) { return res.status(500).json({ error: String(e && e.message || e).slice(0, 200) }); }
   }
   const secret = (process.env.CRON_SECRET || '').trim();

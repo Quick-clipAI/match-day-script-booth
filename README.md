@@ -4,6 +4,10 @@
 
 A football-only AI chat app for fans and creators: match and player analysis, research with sources, match-day scripts and club banter, backed by Gemini's live Google Search, our own checked **data bank** (fixtures, results, tables, facts) and real match/coach data (API-Football), not just whatever the model remembers from training. Runs as a website and as an Android app (see the `creator-booth-app` project).
 
+## Admin 2.2.0 — Morning check: moved matches are found every day
+
+- Morning check: once a day from 06:00 Lagos the data bank asks API-Football for today's and tomorrow's matches (2 requests). A league match listed on a different day than our season schedule (brought forward or moved) is moved to its real day with its real kick-off, so results, details and absentees look at the right day. Matches the bank has no row for are only named in the Log. See `lib/day-fixtures.js`.
+
 ## Admin 2.1.9 — Broken accents repaired, match card shows fresh absentees
 
 - **Broken accents in player names are repaired.** API-Football sometimes sends a name whose bytes were read in the wrong encoding ("JovanoviÄ‡" for "Jovanović", "HÃ¸jlund" for "Højlund"). New `lib/fix-text.js` turns it back (two-byte sequences only, only when the result is valid UTF-8) and `compactDetail` now applies it to every match detail it builds, so it cannot come back. The existing damage was repaired directly in the data: 50 match details and 8 players (M. Ljubičić, N. Čelik, R. Obrić, C. Inao Oulaï, L. Jovanović, O. Søe, A. Maksimović, O. Højlund; none had flags or profiles).
