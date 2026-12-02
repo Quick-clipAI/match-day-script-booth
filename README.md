@@ -4,6 +4,10 @@
 
 A football-only AI chat app for fans and creators: match and player analysis, research with sources, match-day scripts and club banter, backed by Gemini's live Google Search, our own checked **data bank** (fixtures, results, tables, facts) and real match/coach data (API-Football), not just whatever the model remembers from training. Runs as a website and as an Android app (see the `creator-booth-app` project).
 
+## 1.8.7 — Match screen: injured and suspended players under the line-ups
+
+- The match screen's Line-up tab now shows an "Injured and suspended players" card under the bench: one column per club, with a red cross (injured), red card (suspended) or amber ? (doubtful), the player and the reason. Read from the absentees the data bank already saves with each match; "Nobody was listed" is shown when the list was asked and came back empty, and nothing is shown when it was never asked. Return dates are not part of the data. Web files update over the air, no new APK needed.
+
 ## Admin 2.2.0 — Morning check: moved matches are found every day
 
 - Morning check: once a day from 06:00 Lagos the data bank asks API-Football for today's and tomorrow's matches (2 requests). A league match listed on a different day than our season schedule (brought forward or moved) is moved to its real day with its real kick-off, so results, details and absentees look at the right day. Matches the bank has no row for are only named in the Log. See `lib/day-fixtures.js`.
