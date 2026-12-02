@@ -4,6 +4,12 @@
 
 A football-only AI chat app for fans and creators: match and player analysis, research with sources, match-day scripts and club banter, backed by Gemini's live Google Search, our own checked **data bank** (fixtures, results, tables, facts) and real match/coach data (API-Football), not just whatever the model remembers from training. Runs as a website and as an Android app (see the `creator-booth-app` project).
 
+## Admin 2.1.9 — Broken accents repaired, match card shows fresh absentees
+
+- **Broken accents in player names are repaired.** API-Football sometimes sends a name whose bytes were read in the wrong encoding ("JovanoviÄ‡" for "Jovanović", "HÃ¸jlund" for "Højlund"). New `lib/fix-text.js` turns it back (two-byte sequences only, only when the result is valid UTF-8) and `compactDetail` now applies it to every match detail it builds, so it cannot come back. The existing damage was repaired directly in the data: 50 match details and 8 players (M. Ljubičić, N. Čelik, R. Obrić, C. Inao Oulaï, L. Jovanović, O. Søe, A. Maksimović, O. Højlund; none had flags or profiles).
+- **The match card shows what was just saved.** The public match answer is cached for a minute, so after "Saved 9 absentees" the reloaded card showed the old copy without the list. The card now asks for a fresh copy.
+- **Rennes coach recorded by hand** (Haise left 27 Nov 2026, S. Tambouret interim from 27 Nov) and the phantom Saudi row Abha v Al Riyadh (26 Nov) marked as a provisional date: data changes only, no code.
+
 ## Admin 2.1.8 — Restore Absentees action, try-anyway button
 
 - **Fix: the match card's "Absentees" button did nothing since 2.1.5.** When the alert code was added, the server action `injuries` was deleted by mistake. It is back. A new test (`tests/admin-actions.test.mjs`) now checks that every action `admin.html` calls exists in `api/admin.js`, so this cannot happen silently again. (The automatic absentees job in the 20-minute run was not affected.)
