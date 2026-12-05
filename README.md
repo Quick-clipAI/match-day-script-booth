@@ -4,6 +4,14 @@
 
 A football-only AI chat app for fans and creators: match and player analysis, research with sources, match-day scripts and club banter, backed by Gemini's live Google Search, our own checked **data bank** (fixtures, results, tables, facts) and real match/coach data (API-Football), not just whatever the model remembers from training. Runs as a website and as an Android app (see the `creator-booth-app` project).
 
+## 1.8.8 — Chat waits longer for the data bank
+
+- Chat fix: asking "Today's games" got "no data bank" because building the briefing read about 11 MB of match details across every league and the app gave up after 6 s. The briefing now reads all match lists at once, reads details only for the last 8 matches of the clubs it describes, is kept for 90 s, and lists EVERY fixture of the match day (one line each, kick-off in UTC), not just the ten biggest. See `matchdayBriefing` in `lib/bank-context.js`; new store read `listDetailsByIds`.
+
+## Admin 2.2.1 — Chat: today's games answered in full, data bank much faster
+
+- The chat now waits up to 9 s (was 6 s) for the data bank before answering without it. Web files update over the air, no new APK needed.
+
 ## 1.8.7 — Match screen: injured and suspended players under the line-ups
 
 - The match screen's Line-up tab now shows an "Injured and suspended players" card under the bench: one column per club, with a red cross (injured), red card (suspended) or amber ? (doubtful), the player and the reason. Read from the absentees the data bank already saves with each match; "Nobody was listed" is shown when the list was asked and came back empty, and nothing is shown when it was never asked. Return dates are not part of the data. Web files update over the air, no new APK needed.
