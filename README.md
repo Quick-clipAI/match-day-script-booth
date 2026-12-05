@@ -4,6 +4,10 @@
 
 A football-only AI chat app for fans and creators: match and player analysis, research with sources, match-day scripts and club banter, backed by Gemini's live Google Search, our own checked **data bank** (fixtures, results, tables, facts) and real match/coach data (API-Football), not just whatever the model remembers from training. Runs as a website and as an Android app (see the `creator-booth-app` project).
 
+## Admin 2.2.2 — Chat briefing shows the exact kick-off time
+
+- The chat's match briefing now shows the exact stamped kick-off (UTC) in each match header instead of the schedule's guessed time (it said 15:00 for matches that kick off at 12:30 or 20:00 UTC).
+
 ## 1.8.8 — Chat waits longer for the data bank
 
 - Chat fix: asking "Today's games" got "no data bank" because building the briefing read about 11 MB of match details across every league and the app gave up after 6 s. The briefing now reads all match lists at once, reads details only for the last 8 matches of the clubs it describes, is kept for 90 s, and lists EVERY fixture of the match day (one line each, kick-off in UTC), not just the ten biggest. See `matchdayBriefing` in `lib/bank-context.js`; new store read `listDetailsByIds`.
