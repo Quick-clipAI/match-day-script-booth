@@ -5,7 +5,7 @@ import { runSync, safeEq } from '../lib/sync-run.js';
 import { checkAdminKey, guardStore } from '../lib/guard.js';
 import { syncDue, stampKickoffs, queueMissingStubs } from '../lib/sync-due.js';
 import { syncDayFixtures } from '../lib/day-fixtures.js';
-import { injuriesGetter, fixturesGetter, detailGetter, teamsGetter, transfersGetter, squadGetter, seasonFixturesGetter, coachGetter } from '../lib/apisports.js';
+import { injuriesGetter, fixturesGetter, detailGetter, detailBatchGetter, teamsGetter, transfersGetter, squadGetter, seasonFixturesGetter, coachGetter } from '../lib/apisports.js';
 import { syncSquads } from '../lib/sync-squads.js';
 import { syncCoaches } from '../lib/sync-coaches.js';
 import { syncCoachWatch } from '../lib/coach-chain.js';
@@ -45,7 +45,7 @@ export default async function handler(req, res) {
       let qd = { summary: 'skipped' };
       try { qd = await queueMissingStubs(store, { getFixtures: fixturesGetter(key) }); } catch (e) { qd = { summary: 'queueing failed: ' + String(e && e.message || e).slice(0, 120) }; }
       let d = { summary: 'skipped' };
-      try { d = await syncDetails(store, { getDetail: detailGetter(key), max: 8 }); } catch (e) { d = { summary: 'details failed: ' + String(e && e.message || e).slice(0, 120) }; }
+      try { d = await syncDetails(store, { getDetail: detailGetter(key), getDetailBatch: detailBatchGetter(key), max: 20 }); } catch (e) { d = { summary: 'details failed: ' + String(e && e.message || e).slice(0, 120) }; }
       let ab = { summary: 'skipped', calls: 0 };      // who is absent for matches still inside the window: only when no details are waiting
       if (d.calls === 0 && !(d.errors && d.errors.length)) try { ab = await syncAbsentees(store, { getInjuries: injuriesGetter(key), max: 2 }); } catch (e) { ab = { summary: 'absentees failed: ' + String(e && e.message || e).slice(0, 120), calls: 0 }; }
       // squads first (they feed the player cards), then transfers with whatever is left of this run's 3 requests

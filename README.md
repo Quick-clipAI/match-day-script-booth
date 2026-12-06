@@ -4,6 +4,10 @@
 
 A football-only AI chat app for fans and creators: match and player analysis, research with sources, match-day scripts and club banter, backed by Gemini's live Google Search, our own checked **data bank** (fixtures, results, tables, facts) and real match/coach data (API-Football), not just whatever the model remembers from training. Runs as a website and as an Android app (see the `creator-booth-app` project).
 
+## Admin 2.2.3 — API-Football: one shared per-minute budget, match details in batches
+
+- API-Football safety: every call now takes a slot from one shared per-minute budget (`lib/api-budget.js`): at most 8 calls in any rolling minute across the background jobs, Admin buttons and the public football proxy (visitors only get a slot while 4 or fewer were used, and never wait; the proxy answers 429 "busy" instead). The free plan allows 10 a minute and API-Football may block a key or IP after repeated bursts; before this, one busy evening could send 11 calls within seconds (1 results check + up to 8 details + 2 absentee checks). Match details are now read in batches with `fixtures?ids=` (up to 20 matches in 1 request, API-Football's documented multi-id call); if the plan refuses it the job falls back to one request per match and says so in the Log. The football proxy now keeps answers 60 s at the edge (was 15 s).
+
 ## Admin 2.2.2 — Chat briefing shows the exact kick-off time
 
 - The chat's match briefing now shows the exact stamped kick-off (UTC) in each match header instead of the schedule's guessed time (it said 15:00 for matches that kick off at 12:30 or 20:00 UTC).

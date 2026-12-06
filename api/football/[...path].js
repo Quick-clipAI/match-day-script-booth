@@ -19,6 +19,7 @@
 import https from 'node:https';
 import http from 'node:http';
 import { rateLimit } from '../../lib/guard.js';
+import { takeApiSlot, PUBLIC_MAX } from '../../lib/api-budget.js';
 import zlib from 'node:zlib';
 
 const API_BASE = process.env.API_SPORTS_BASE || 'https://v3.football.api-sports.io';
@@ -89,6 +90,9 @@ export default async function handler(req, res) {
   // Each phone/network may make 90 football requests an hour: plenty for browsing, too few to drain the daily quota.
   const lim = await rateLimit(req, process.env, 'football', 90, 3600e3);
   if (!lim.ok) { res.setHeader('Retry-After', String(lim.retryAfter)); return res.status(429).json({ error: 'Too many football requests from this connection. Try again in a few minutes.' }); }
+  // the minute budget is shared with the background jobs: visitors only get a slot while jobs keep theirs, and never wait
+  const slot = await takeApiSlot({ max: PUBLIC_MAX, waitMs: 0 });
+  if (!slot.ok) { res.setHeader('Retry-After', String(slot.retryAfter)); return res.status(429).json({ error: 'The football data service is busy for a moment. Try again in ' + slot.retryAfter + ' s.' }); }
   const qs = target.params.toString();
   const url = `${API_BASE}/${target.path}${qs ? '?' + qs : ''}`;
 
@@ -118,7 +122,7 @@ export default async function handler(req, res) {
     }
 
     // Cache lightweight, fast-changing data briefly at the edge to save on quota.
-    res.setHeader('Cache-Control', 's-maxage=15, stale-while-revalidate=30');
+    res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=120');
     return res.status(upstream.status).json(data);
   } catch (err) {
     return res.status(502).json({ error: 'Could not reach API-Football: ' + (err && err.message) });
