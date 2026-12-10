@@ -4,6 +4,10 @@
 
 A football-only AI chat app for fans and creators: match and player analysis, research with sources, match-day scripts and club banter, backed by Gemini's live Google Search, our own checked **data bank** (fixtures, results, tables, facts) and real match/coach data (API-Football), not just whatever the model remembers from training. Runs as a website and as an Android app (see the `creator-booth-app` project).
 
+## Admin 2.2.5 — Coach check: the coach who started last wins when API-Football lists two open spells
+
+- Wrong coach fix: when API-Football listed two coaches with an open spell at a club (Wenger and Arteta at Arsenal), the first one listed won. Now the one who started last wins. Arsenal was corrected by hand (Mikel Arteta, locked).
+
 ## Admin 2.2.4 — API-Football: pauses 3 hours after a suspended answer instead of knocking again
 
 - When API-Football answers "account is suspended", every job and the live proxy now stop asking for 3 hours (before, each job kept knocking). "Run the daily update now" clears the pause at once, for after you fix the account.

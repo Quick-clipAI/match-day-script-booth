@@ -35,3 +35,15 @@ assert.equal(asked.length, 1, 'asked once, then 2h later not again'); assert.equ
 // the daily cap and the reserve are respected
 const none = await syncCoachWatch(store, { getCoach: async () => { throw new Error('must not call'); }, now: later(30), room: 1, dailyCap: 0 }); assert.equal(none.calls, 0);
 console.log('ok');
+
+// an old coach whose spell was never closed must not win over the one who started last (Wenger / Arteta at Arsenal)
+{
+  const { compactCoach } = await import('../lib/sync-squads.js');
+  const ans = { response: [
+    { id: 1, name: 'A. Wenger', nationality: 'France', career: [{ team: { id: 42, name: 'Arsenal' }, start: '1996-10-01', end: null }] },
+    { id: 2, name: 'Mikel Arteta', nationality: 'Spain', career: [{ team: { id: 42, name: 'Arsenal' }, start: '2019-12-20', end: null }] },
+  ] };
+  assert.equal(parseCoach(ans, 42).name, 'Mikel Arteta');
+  assert.equal(compactCoach(ans, 42).name, 'Mikel Arteta');
+  assert.equal(compactCoach({ response: ans.response.slice().reverse() }, 42).name, 'Mikel Arteta');
+}
