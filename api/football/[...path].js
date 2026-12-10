@@ -20,6 +20,7 @@ import https from 'node:https';
 import http from 'node:http';
 import { rateLimit } from '../../lib/guard.js';
 import { takeApiSlot, PUBLIC_MAX } from '../../lib/api-budget.js';
+import { pausedError, notePaused, suspensionOf } from '../../lib/api-breaker.js';
 import zlib from 'node:zlib';
 
 const API_BASE = process.env.API_SPORTS_BASE || 'https://v3.football.api-sports.io';
@@ -90,6 +91,7 @@ export default async function handler(req, res) {
   // Each phone/network may make 90 football requests an hour: plenty for browsing, too few to drain the daily quota.
   const lim = await rateLimit(req, process.env, 'football', 90, 3600e3);
   if (!lim.ok) { res.setHeader('Retry-After', String(lim.retryAfter)); return res.status(429).json({ error: 'Too many football requests from this connection. Try again in a few minutes.' }); }
+  const paused = await pausedError(); if (paused) { res.setHeader('Retry-After', '600'); return res.status(503).json({ error: 'Live football data is paused: ' + paused.message }); }
   // the minute budget is shared with the background jobs: visitors only get a slot while jobs keep theirs, and never wait
   const slot = await takeApiSlot({ max: PUBLIC_MAX, waitMs: 0 });
   if (!slot.ok) { res.setHeader('Retry-After', String(slot.retryAfter)); return res.status(429).json({ error: 'The football data service is busy for a moment. Try again in ' + slot.retryAfter + ' s.' }); }
@@ -99,6 +101,9 @@ export default async function handler(req, res) {
   try {
     const upstream = await minimalGet(url, key);
     const data = upstream.data || {};
+
+    const sus = suspensionOf(data);
+    if (sus) { await notePaused(sus); res.setHeader('Cache-Control', 'no-store'); return res.status(503).json({ error: 'Live football data is paused: ' + sus }); }
 
     // API-Football reports a rejected key with HTTP 200 and an error inside the body (v3 puts it in
     // errors.token; an older style uses api.error). Passing that through as a "success" hid the real

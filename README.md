@@ -4,6 +4,10 @@
 
 A football-only AI chat app for fans and creators: match and player analysis, research with sources, match-day scripts and club banter, backed by Gemini's live Google Search, our own checked **data bank** (fixtures, results, tables, facts) and real match/coach data (API-Football), not just whatever the model remembers from training. Runs as a website and as an Android app (see the `creator-booth-app` project).
 
+## Admin 2.2.4 — API-Football: pauses 3 hours after a suspended answer instead of knocking again
+
+- When API-Football answers "account is suspended", every job and the live proxy now stop asking for 3 hours (before, each job kept knocking). "Run the daily update now" clears the pause at once, for after you fix the account.
+
 ## Admin 2.2.3 — API-Football: one shared per-minute budget, match details in batches
 
 - API-Football safety: every call now takes a slot from one shared per-minute budget (`lib/api-budget.js`): at most 8 calls in any rolling minute across the background jobs, Admin buttons and the public football proxy (visitors only get a slot while 4 or fewer were used, and never wait; the proxy answers 429 "busy" instead). The free plan allows 10 a minute and API-Football may block a key or IP after repeated bursts; before this, one busy evening could send 11 calls within seconds (1 results check + up to 8 details + 2 absentee checks). Match details are now read in batches with `fixtures?ids=` (up to 20 matches in 1 request, API-Football's documented multi-id call); if the plan refuses it the job falls back to one request per match and says so in the Log. The football proxy now keeps answers 60 s at the edge (was 15 s).

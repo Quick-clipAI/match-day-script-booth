@@ -1,5 +1,6 @@
 // POST /api/admin   header: x-admin-key = ADMIN_KEY   body: { action, ... }
 // Everything the admin page does goes through here. Nothing is public: no key, no access.
+import { clearPause } from '../lib/api-breaker.js';
 import { coverageWatch } from '../lib/coverage-watch.js';
 import { computeCoachFlags, computeCoachVariants, compareCoachList, sameCoach, variantCoach } from '../lib/coach-flags.js';
 import { healPreview, healApply } from '../lib/heal-names.js';
@@ -627,6 +628,7 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: !r.error, ...r });
       }
       case 'sync': {
+        await clearPause();      // the owner pressed the button: ask again now (it pauses again if the account is still suspended)
         const out = await runSync(store, process.env, now);
         return res.status(200).json({ api: out.api.summary, openfootball: out.openfootball.summary, ok: !!(out.api.ok || out.openfootball.ok) });
       }
