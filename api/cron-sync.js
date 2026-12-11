@@ -3,18 +3,14 @@
 import { storeFromEnv } from '../lib/bank-store.js';
 import { runSync, safeEq } from '../lib/sync-run.js';
 import { checkAdminKey, guardStore } from '../lib/guard.js';
-import { syncDue, stampKickoffs, queueMissingStubs } from '../lib/sync-due.js';
+import { syncDue, queueMissingStubs } from '../lib/sync-due.js';
 import { syncDayFixtures } from '../lib/day-fixtures.js';
-import { injuriesGetter, fixturesGetter, detailGetter, detailBatchGetter, teamsGetter, transfersGetter, squadGetter, seasonFixturesGetter, coachGetter } from '../lib/apisports.js';
-import { syncSquads } from '../lib/sync-squads.js';
-import { syncCoaches } from '../lib/sync-coaches.js';
-import { syncCoachWatch } from '../lib/coach-chain.js';
-import { syncTransfers } from '../lib/sync-transfers.js';
+import { claimDaily, finishDaily } from '../lib/daily-gate.js';
+import { injuriesGetter, injuriesBatchGetter, fixturesGetter, detailGetter, detailBatchGetter, seasonFixturesGetter } from '../lib/apisports.js';
 import { syncDetails } from '../lib/match-detail.js';
-import { hlFetch } from '../lib/highlightly.js';
 import { fdRefresh } from '../lib/fd-scorers.js';
 import { fdFillResults } from '../lib/fd-results.js';
-import { checkApiAlert } from '../lib/api-alert.js';
+import { checkApiAlert, API_FAIL } from '../lib/api-alert.js';
 import { syncAbsentees } from '../lib/absentees.js';
 import { backfillIds } from '../lib/backfill-ids.js';
 import { coverageWatch, logWatch } from '../lib/coverage-watch.js';
@@ -27,50 +23,39 @@ export default async function handler(req, res) {
   if (req.query && req.query.mode === 'due') {
     const { store, error } = storeFromEnv();
     if (error) return res.status(500).json({ error });
-    // Open to everyone, so it is throttled for the whole site: once per 5 minutes, otherwise anybody repeating the
-    // address could spend the daily API-Football and Highlightly requests. Calls with the cron secret skip the throttle.
+    // Open to everyone, so the gate lets only ONE run through per day (after 05:00 UTC); a call with the cron secret and force=1 may run again.
     const dueSecret = (process.env.CRON_SECRET || '').trim(), dueBearer = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-    if (!(dueSecret && dueBearer && safeEq(dueBearer, dueSecret))) {
-      const gs = guardStore(process.env), last = await gs.get('due:last'), nowMs = Date.now();
-      if (last && nowMs - Number(last.t || 0) < 5 * 60 * 1000) return res.status(200).json({ ok: true, skipped: 'ran less than 5 minutes ago' });
-      await gs.set('due:last', { t: nowMs });
-    }
+    const forced = !!(dueSecret && dueBearer && safeEq(dueBearer, dueSecret) && req.query.force === '1');
+    const gate = await claimDaily(guardStore(process.env), { force: forced });
+    if (!gate.run) return res.status(200).json({ ok: true, skipped: gate.why });
+    let dailyOk = false;
     try {
       const key = (process.env.API_SPORTS_KEY || '').trim();
-      let dy = { summary: 'skipped' };      // the morning check: matches the API lists today/tomorrow on another day than our schedule are moved first
-      try { dy = await syncDayFixtures(store, { getFixtures: fixturesGetter(key) }); } catch (e) { dy = { summary: 'morning check failed: ' + String(e && e.message || e).slice(0, 120) }; }
-      const r = await syncDue(store, { getFixtures: fixturesGetter(key) });
-      let k = { summary: 'skipped' };
-      try { k = await stampKickoffs(store, { getFixtures: fixturesGetter(key) }); } catch (e) { k = { summary: 'kick-off stamping failed: ' + String(e && e.message || e).slice(0, 120) }; }
-      let qd = { summary: 'skipped' };
-      try { qd = await queueMissingStubs(store, { getFixtures: fixturesGetter(key) }); } catch (e) { qd = { summary: 'queueing failed: ' + String(e && e.message || e).slice(0, 120) }; }
-      let d = { summary: 'skipped' };
-      try { d = await syncDetails(store, { getDetail: detailGetter(key), getDetailBatch: detailBatchGetter(key), max: 20 }); } catch (e) { d = { summary: 'details failed: ' + String(e && e.message || e).slice(0, 120) }; }
-      let ab = { summary: 'skipped', calls: 0 };      // who is absent for matches still inside the window: only when no details are waiting
-      if (d.calls === 0 && !(d.errors && d.errors.length)) try { ab = await syncAbsentees(store, { getInjuries: injuriesGetter(key), max: 2 }); } catch (e) { ab = { summary: 'absentees failed: ' + String(e && e.message || e).slice(0, 120), calls: 0 }; }
-      // squads first (they feed the player cards), then transfers with whatever is left of this run's 3 requests
-      let q = { summary: 'skipped', calls: 0 };
-      try { q = await syncSquads(store, { getSquad: squadGetter(key), maxRun: 3 }); } catch (e) { q = { summary: 'squads failed: ' + String(e && e.message || e).slice(0, 120), calls: 0 }; }
-      let cw = { summary: 'skipped', calls: 0 };      // coaching vacancies: who replaced a sacked coach, and the chain behind him (1 request a run at most)
-      try { cw = await syncCoachWatch(store, { getCoach: coachGetter(key), room: Math.max(0, Math.min(1, 3 - (q.calls || 0))), dailyCap: Number(process.env.COACH_DAILY_CAP) || 72, reserve: 15 }); } catch (e) { cw = { summary: 'coach watch failed: ' + String(e && e.message || e).slice(0, 120), calls: 0 }; }
-      let co = { summary: 'skipped', calls: 0 };      // coach photo ids: its own daily cap (half the clubs a day), never below 15 requests left
-      try { co = await syncCoaches(store, { getCoach: coachGetter(key), maxRun: Math.max(0, 3 - (q.calls || 0) - (cw.calls || 0)), dailyCap: Number(process.env.COACH_DAILY_CAP) || 72, reserve: 15 }); } catch (e) { co = { summary: 'coaches failed: ' + String(e && e.message || e).slice(0, 120), calls: 0 }; }
-      let t = { summary: 'skipped' };
-      if (process.env.SYNC_TRANSFERS !== 'on') t = { summary: 'transfers paused (set SYNC_TRANSFERS=on to resume)' };
-      else try { t = await syncTransfers(store, { getTeams: teamsGetter(key), getTransfers: transfersGetter(key), maxRun: Math.max(0, 3 - (q.calls || 0) - (cw.calls || 0) - (co.calls || 0)) }); } catch (e) { t = { summary: 'transfers failed: ' + String(e && e.message || e).slice(0, 120) }; }
-      // older matches from Highlightly (its own free quota): 2 matches per run, at most 48 a day (96 of its 100 requests); does nothing until the lists were loaded
-      let hl = { summary: 'skipped' };
-      try { const hk = (process.env.HIGHLIGHTLY_API_KEY || '').trim(); if (hk) hl = await hlFetch(store, { key: hk, max: 6, dailyCap: 48, budgetMs: 20000 }); } catch (e) { hl = { summary: 'highlightly failed: ' + String(e && e.message || e).slice(0, 120) }; }
-      let cv = { summary: 'skipped' };      // the safeguard: no API requests, only reads what is stored and logs matches about to leave the API window
-      try { const rep = await coverageWatch(store); await logWatch(store, rep); cv = { summary: `${rep.closing} closing, ${rep.missed} past the window, ${rep.open} open` }; } catch (e) { cv = { summary: 'coverage watch failed: ' + String(e && e.message || e).slice(0, 120) }; }
-      let fd = { summary: 'off' };
+      const sums = [];
+      const step = async (name, fn) => { try { const r = await fn(); sums.push(String(r && r.summary || '')); return r || {}; } catch (e) { const m = name + ' failed: ' + String(e && e.message || e).slice(0, 120); sums.push(m); return { summary: m, calls: 0 }; } };
+      // 1) the open matches and today's/tomorrow's list (moved days and kick-offs), 2) results of matches that are over,
+      // 3) their line-ups, events and stats (up to 20 per request), 4) who is absent (up to 20 per request). Nothing else asks API-Football.
+      const dy = await step('morning check', () => syncDayFixtures(store, { getFixtures: fixturesGetter(key) }));
+      const r = await step('results', () => syncDue(store, { getFixtures: fixturesGetter(key) }));
+      const qd = await step('queueing', () => queueMissingStubs(store, { getFixtures: fixturesGetter(key) }));
+      let d = { summary: 'skipped', calls: 0 };
+      for (let i = 0; i < 3; i++) {      // up to 3 requests of 20 matches each
+        d = await step('details', () => syncDetails(store, { getDetail: detailGetter(key), getDetailBatch: detailBatchGetter(key), max: 20 }));
+        if (!d.calls || (d.errors && d.errors.length)) break;
+      }
+      const ab = await step('absentees', () => syncAbsentees(store, { getInjuries: injuriesGetter(key), getInjuriesBatch: injuriesBatchGetter(key), max: 1 }));
+      let fd = { summary: 'off' };      // other free providers, each with its own quota: once a day too
       try { const fk = (process.env.FOOTBALL_DATA_API_KEY || '').trim(); if (fk) fd = await fdRefresh(store, { key: fk, max: 1, pauseMs: 0 }); } catch (e) { fd = { summary: 'football-data failed: ' + String(e && e.message || e).slice(0, 120) }; }
-      let fr = { summary: 'off' };      // Champions League results the API-Football window has already closed on: football-data.org, 1 request, at most every 3 h
+      let fr = { summary: 'off' };
       try { const fk = (process.env.FOOTBALL_DATA_API_KEY || '').trim(); if (fk) fr = await fdFillResults(store, { key: fk, today: new Date().toISOString().slice(0, 10) }); } catch (e) { fr = { summary: 'football-data results failed: ' + String(e && e.message || e).slice(0, 120) }; }
-      let al = { alerted: false };      // phone alert when API-Football refuses us (reads the log only)
+      let cv = { summary: 'skipped' };      // no API requests, only reads what is stored
+      try { const rep = await coverageWatch(store); await logWatch(store, rep); cv = { summary: `${rep.closing} closing, ${rep.missed} past the window, ${rep.open} open` }; } catch (e) { cv = { summary: 'coverage watch failed: ' + String(e && e.message || e).slice(0, 120) }; }
+      let al = { alerted: false };
       try { al = await checkApiAlert(store, process.env); } catch (e) { /* alerts never break the sync */ }
-      return res.status(200).json({ ok: true, morning: dy.summary, alert: al.alerted ? 'sent' : 'none', fdResults: fr.summary, absentees: ab.summary, scorers: fd.summary, coverage: cv.summary, highlightly: hl.summary, ran: r.ran, filled: r.filled, pending: r.pending, summary: r.summary, kickoffs: k.summary, queued: qd.summary, details: d.summary, squads: q.summary, coaches: co.summary, coachWatch: cw.summary, transfers: t.summary });
-    } catch (e) { return res.status(500).json({ error: String(e && e.message || e).slice(0, 200) }); }
+      dailyOk = !sums.some(x => API_FAIL.test(x));
+      await finishDaily(guardStore(process.env), { ok: dailyOk });
+      return res.status(200).json({ ok: true, daily: dailyOk, morning: dy.summary, results: r.summary, queued: qd.summary, details: d.summary, absentees: ab.summary, scorers: fd.summary, fdResults: fr.summary, coverage: cv.summary, alert: al.alerted ? 'sent' : 'none' });
+    } catch (e) { await finishDaily(guardStore(process.env), { ok: false }); return res.status(500).json({ error: String(e && e.message || e).slice(0, 200) }); }
   }
   const secret = (process.env.CRON_SECRET || '').trim();
   const bearer = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');

@@ -4,6 +4,13 @@
 
 A football-only AI chat app for fans and creators: match and player analysis, research with sources, match-day scripts and club banter, backed by Gemini's live Google Search, our own checked **data bank** (fixtures, results, tables, facts) and real match/coach data (API-Football), not just whatever the model remembers from training. Runs as a website and as an Android app (see the `creator-booth-app` project).
 
+## Admin 2.2.6 — Everything runs once a day: results, line-ups, absentees, in batches; coach watch removed
+
+- **The background work now runs once a day** (05:00 UTC, 06:00 in Nigeria). It was running about every 10 minutes and re-read the database each time, which used about 540 MB of Supabase egress a day (8.6 GB against the 5 GB free limit). The site also refuses a second run on the same day, so extra pings cost nothing; a run that hit an API error may try once more 3 hours later.
+- **The daily run, in order:** the open matches and today's/tomorrow's list (moved days, kick-offs), results of matches that are over, line-ups/events/stats of finished matches (up to 20 per request, up to 3 requests), absentees (up to 20 matches per request, `injuries?ids=`), then football-data.org (its own quota) and the stored-data coverage check. About 6-10 API-Football requests a day.
+- **Removed from the automatic run:** coach watch, coach photos, squads, transfers, kick-off stamping and the Highlightly top-up. The Coach check card (line-up coach versus our table) stays. The Admin buttons for squads, transfers and Highlightly still work by hand.
+- The GitHub schedule file `due-sync.yml` now says `0 5 * * *`.
+
 ## Admin 2.2.5 — Coach check: the coach who started last wins when API-Football lists two open spells
 
 - Wrong coach fix: when API-Football listed two coaches with an open spell at a club (Wenger and Arteta at Arsenal), the first one listed won. Now the one who started last wins. Arsenal was corrected by hand (Mikel Arteta, locked).

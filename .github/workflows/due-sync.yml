@@ -1,10 +1,10 @@
 name: Check finished matches
 
-# Vercel's free cron can only run once a day, so this free GitHub schedule asks the site every 20 minutes:
-# "is any stored match over by now without a result?". If nothing is due, the site answers without calling API-Football.
+# Once a day, at 05:00 UTC (06:00 in Nigeria), when the day's matches are over. The site also refuses a second run the same day, so a
+# late or repeated start costs nothing. The run: open matches and today's list, results, line-ups and stats (20 per request), absentees (20 per request).
 on:
   schedule:
-    - cron: '*/20 * * * *'
+    - cron: '0 5 * * *'
   workflow_dispatch: {}
 
 jobs:
