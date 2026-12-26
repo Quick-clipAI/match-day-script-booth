@@ -11,6 +11,7 @@ import { syncDetails } from '../lib/match-detail.js';
 import { fdRefresh } from '../lib/fd-scorers.js';
 import { fdFillResults } from '../lib/fd-results.js';
 import { checkApiAlert, API_FAIL } from '../lib/api-alert.js';
+import { checkAttention } from '../lib/attention.js';
 import { syncAbsentees } from '../lib/absentees.js';
 import { backfillIds } from '../lib/backfill-ids.js';
 import { coverageWatch, logWatch } from '../lib/coverage-watch.js';
@@ -57,9 +58,11 @@ export default async function handler(req, res) {
       try { const rep = await coverageWatch(store); await logWatch(store, rep); cv = { summary: `${rep.closing} closing, ${rep.missed} past the window, ${rep.open} open` }; } catch (e) { cv = { summary: 'coverage watch failed: ' + String(e && e.message || e).slice(0, 120) }; }
       let al = { alerted: false };
       try { al = await checkApiAlert(store, process.env); } catch (e) { /* alerts never break the sync */ }
+      let rep = null; try { rep = await coverageWatch(store); } catch (e) { /* the attention check works without it */ }
       dailyOk = !sums.some(x => API_FAIL.test(x) || /supabase|\b402\b|restricted|fetch failed|database/i.test(x));      // a database problem is an error too: the next ping retries
       await finishDaily(guardStore(process.env), { ok: dailyOk });
-      return res.status(200).json({ ok: true, daily: dailyOk, morning: dy.summary, results: r.summary, queued: qd.summary, details: d.summary, absentees: ab.summary, scorers: fd.summary, fdResults: fr.summary, coverage: cv.summary, alert: al.alerted ? 'sent' : 'none' });
+      let at = { sent: 0 }; try { at = await checkAttention(store, process.env, { report: rep }); } catch (e) { /* never breaks the sync */ }
+      return res.status(200).json({ ok: true, daily: dailyOk, morning: dy.summary, results: r.summary, queued: qd.summary, details: d.summary, absentees: ab.summary, scorers: fd.summary, fdResults: fr.summary, coverage: cv.summary, alert: al.alerted ? 'sent' : 'none', attention: at.items || 0, attentionSent: at.sent || 0 });
     } catch (e) { await finishDaily(guardStore(process.env), { ok: false }); return res.status(500).json({ error: String(e && e.message || e).slice(0, 200) }); }
   }
   const secret = (process.env.CRON_SECRET || '').trim();
