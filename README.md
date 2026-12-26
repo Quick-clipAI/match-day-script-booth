@@ -4,6 +4,10 @@
 
 A football-only AI chat app for fans and creators: match and player analysis, research with sources, match-day scripts and club banter, backed by Gemini's live Google Search, our own checked **data bank** (fixtures, results, tables, facts) and real match/coach data (API-Football), not just whatever the model remembers from training. Runs as a website and as an Android app (see the `creator-booth-app` project).
 
+## Admin 2.2.7 — Database health check, retries while it is down
+
+- **While Supabase is down/restricted nothing is wasted:** the daily run asks the database first and does not call API-Football if it cannot be read; a run that hit a database error is retried by the later pings (05, 09, 13, 19 UTC). New `health.yml` checks the database every 6 hours (`?mode=health`); a red run means it did not answer.
+
 ## Admin 2.2.6 — Everything runs once a day: results, line-ups, absentees, in batches; coach watch removed
 
 - **The background work now runs once a day** (05:00 UTC, 06:00 in Nigeria). It was running about every 10 minutes and re-read the database each time, which used about 540 MB of Supabase egress a day (8.6 GB against the 5 GB free limit). The site also refuses a second run on the same day, so extra pings cost nothing; a run that hit an API error may try once more 3 hours later.

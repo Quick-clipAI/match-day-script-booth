@@ -48,3 +48,9 @@ test('absentees: an API error saves nothing and costs one request', async () => 
   const r = await syncAbsentees(store, { getInjuriesBatch: async () => ({ errors: { plan: 'Free plans cannot use ids' }, response: [] }), now });
   assert.equal(r.saved, 0); assert.equal(r.calls, 1); assert.equal(r.errors.length, 1);
 });
+
+test('a database that cannot be read means no run and nothing asked of the API', async () => {
+  const bad = { get: async () => { throw new Error('Supabase 402: restricted'); }, set: async () => {} };
+  const r = await claimDaily(bad, { now: at(6) });
+  assert.equal(r.run, false); assert.match(r.why, /database not reachable/);
+});
