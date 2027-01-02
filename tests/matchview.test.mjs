@@ -4,6 +4,7 @@ import { createMemoryStore } from '../lib/bank-store.js';
 import { syncDue } from '../lib/sync-due.js';
 import { compactDetail, syncDetails } from '../lib/match-detail.js';
 import { buildTable, buildBracket, buildView, findMatch, zoneFor, stageOf } from '../lib/match-view.js';
+const allIn = s => { s.listMatches = async () => (await s.pendingDetails(1000, '', null)).map(p => ({ id: p.match_id })); return s; };   // every stored stub counts as inside the API window
 const NOW = Date.parse('2026-10-22T23:00:00Z');
 let n = 0; const t = async (name, fn) => { try { await fn(); n++; } catch (e) { console.log('FAIL', name, e.stack); process.exitCode = 1; } };
 const m = (o) => ({ id: `${o.league || 'UCL'}|2026|${o.date}|${o.home.toLowerCase()}|${o.away.toLowerCase()}`, league: 'UCL', comp_name: 'x', season: 2026, round: null, time: null, kickoff: null, hg: null, ag: null, ht_h: null, ht_a: null, status: 'scheduled', note: null, source: 'paste', verified: false, conflict: null, ...o });
@@ -39,14 +40,14 @@ await t('syncDue records the API fixture id; syncDetails fetches once, 1 request
   assert.equal((await s.getDetail(id)).data.lineups.home.formation, '4-3-3');
 });
 await t('an API error stops the loop and pauses details for an hour (cannot burn the daily quota)', async () => {
-  const s = createMemoryStore(); await s.addDetailStubs([{ match_id: 'a', api_fixture_id: 1 }, { match_id: 'b', api_fixture_id: 2 }, { match_id: 'c', api_fixture_id: 3 }]);
+  const s = allIn(createMemoryStore()); await s.addDetailStubs([{ match_id: 'a', api_fixture_id: 1 }, { match_id: 'b', api_fixture_id: 2 }, { match_id: 'c', api_fixture_id: 3 }]);
   let calls = 0; const getDetail = async () => { calls++; return { errors: { requests: 'You have reached the request limit for the day' }, response: [] }; };
   const r = await syncDetails(s, { leagues: null, getDetail, now: NOW }); assert.equal(calls, 1); assert.equal(r.saved, 0);
   const r2 = await syncDetails(s, { leagues: null, getDetail, now: NOW + 20 * 60000 }); assert.equal(calls, 1, 'paused'); assert.match(r2.summary, /paused/);
   const r3 = await syncDetails(s, { leagues: null, getDetail, now: NOW + 90 * 60000 }); assert.equal(calls, 2, 'tries again after an hour');
 });
 await t('an empty answer for a fixture is stored as unavailable and not asked again', async () => {
-  const s = createMemoryStore(); await s.addDetailStubs([{ match_id: 'a', api_fixture_id: 1 }]);
+  const s = allIn(createMemoryStore()); await s.addDetailStubs([{ match_id: 'a', api_fixture_id: 1 }]);
   await syncDetails(s, { leagues: null, getDetail: async () => ({ errors: [], response: [] }), now: NOW }); assert.equal((await s.getDetail('a')).data.unavailable, true);
   assert.equal((await syncDetails(s, { leagues: null, getDetail: async () => assert.fail('no'), now: NOW + 1 })).calls, 0);
 });

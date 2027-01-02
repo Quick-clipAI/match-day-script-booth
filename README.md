@@ -4,6 +4,12 @@
 
 A football-only AI chat app for fans and creators: match and player analysis, research with sources, match-day scripts and club banter, backed by Gemini's live Google Search, our own checked **data bank** (fixtures, results, tables, facts) and real match/coach data (API-Football), not just whatever the model remembers from training. Runs as a website and as an Android app (see the `creator-booth-app` project).
 
+## Admin 2.2.9 — Requests spread 7 s apart, only inside the API window, one match per request
+
+- **The free plan refuses `ids`** ("Free plans do not have access to the Ids parameter", seen in the Log on 2 Jan). The daily run no longer tries batches (they wasted a request each time); set `API_IDS_BATCH=1` only on a paid plan. One request = one match.
+- **Requests are spread out:** never two API-Football calls closer than 7 s, at most 6 in any minute, and the pass stops before Vercel's 60 s limit. What is left is continued by the next ping (every 2 hours from 05:00 to 21:00 UTC, see `due-sync.yml`); a day is finished when no match in the window is waiting, otherwise the next ping continues 90 minutes later. Each pass asks for at most 8 match details and 6 absentee lists.
+- **Only matches inside the API window are asked for** (today +/- 1 day); older ones stay queued for a match file and cost no request.
+
 ## Admin 2.2.8 — One phone message when anything needs you
 
 - **One phone message when anything needs you**, not only when API-Football fails: after the daily run, if the list changed (or once a week while it stays the same) it names up to 3 items — API failing, the daily update not finished, matches that can still be saved for under a day, clubs where the line-up coach differs, matches past the API window. Reads stored data only.

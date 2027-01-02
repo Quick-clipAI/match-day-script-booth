@@ -4,7 +4,7 @@ name: Check finished matches
 # late or repeated start costs nothing. The run: open matches and today's list, results, line-ups and stats (20 per request), absentees (20 per request).
 on:
   schedule:
-    - cron: '0 5,9,13,19 * * *'
+    - cron: '0 5-21/2 * * *'
   workflow_dispatch: {}
 
 jobs:
